@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MOMENT AI machine integration contracts",
+  "$defs": {
+    "sensorReading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reading_id",
+        "volume_ml"
+      ],
+      "properties": {
+        "reading_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}$"
+        },
+        "volume_ml": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "sensorReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reading_id",
+        "volume_ml",
+        "machine_id",
+        "recorded_at",
+        "source",
+        "duplicate"
+      ],
+      "properties": {
+        "reading_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}$"
+        },
+        "volume_ml": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "machine_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "const": "device"
+        },
+        "duplicate": {
+          "type": "boolean"
+        }
+      }
+    },
+    "predictionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "horizon_minutes"
+      ],
+      "properties": {
+        "horizon_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        }
+      }
+    },
+    "predictionResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "machine_id",
+        "model_version",
+        "generated_at",
+        "horizon_minutes",
+        "predicted_volume_ml"
+      ],
+      "properties": {
+        "machine_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}$"
+        },
+        "model_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "horizon_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "predicted_volume_ml": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "errorResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "enum": [
+                "UNAUTHORIZED",
+                "FORBIDDEN",
+                "INVALID_INPUT",
+                "PAYLOAD_TOO_LARGE",
+                "RATE_LIMITED",
+                "READING_CONFLICT",
+                "UNAVAILABLE",
+                "MODEL_NOT_CONNECTED"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}
