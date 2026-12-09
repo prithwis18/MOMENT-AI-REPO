@@ -49,6 +49,18 @@ Use a Wi-Fi-connected ESP32 with correct time for certificate validation. Pass t
 
 See [JSON schemas](schemas/machine-integrations.schema.json).
 
+## Windows USB gateway to the existing readings API
+
+The Stage 1 ESP32 firmware exposes `TELEMETRY` on USB Serial. With the bench assembly tared and armed, close all other programs using the same COM port. Validate a USB reading locally without uploading it.
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Connect-MomentEsp32.ps1 -Port COM3 -DryRun -Once
+
+To make one real bench submission, replace the example origin and machine UUID. The script prompts for that machine's device key without echoing it. A temporary `MOMENT_DEVICE_KEY` process environment variable is also supported.
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Connect-MomentEsp32.ps1 -Port COM3 -SiteUrl https://example.org -MachineId 00000000-0000-4000-8000-000000000001 -Once
+
+Confirm that the script prints a successful receipt and that the machine overview shows the reading and its source. Omit `-Once` to poll every ten seconds. Stop with Ctrl+C before using the browser snapshot form or another serial monitor. The gateway rounds calibrated, fault-free estimated collected volume to the existing integer `volume_ml` contract. Network retries reuse the same reading UUID. Staff observations and vital signs use the signed-in research page below.
+
 ## USB research observations
 
 Apply `20261209000100_machine_observations.sql` to the target Supabase database. Open the machine overview and select **Research observations**. Use a browser with Web Serial support over HTTPS, connect the ESP32 by USB, close other Serial monitors, and arm the current bench firmware. **Capture ESP32 over USB** requests one `TELEMETRY` snapshot at 115200 baud. Capture sets the UTC measurement time from the browser clock. A device fault can be saved with its sensor values unavailable. Estimated collected fluid and staff-entered reference blood loss are distinct fields.
