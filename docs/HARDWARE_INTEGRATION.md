@@ -48,3 +48,9 @@ Use a Wi-Fi-connected ESP32 with correct time for certificate validation. Pass t
 - Verified live status reflects a recent credential-authenticated receipt, not sensor accuracy. A receipt older than 60 seconds is stale. Demo readings always remain simulated. A key change clears the previous connection state.
 
 See [JSON schemas](schemas/machine-integrations.schema.json).
+
+## USB research observations
+
+Apply `20261209000100_machine_observations.sql` to the target Supabase database. Open the machine overview and select **Research observations**. Use a browser with Web Serial support over HTTPS, connect the ESP32 by USB, close other Serial monitors, and arm the current bench firmware. **Capture ESP32 over USB** requests one `TELEMETRY` snapshot at 115200 baud. Capture sets the UTC measurement time from the browser clock. A device fault can be saved with its sensor values unavailable. Estimated collected fluid and staff-entered reference blood loss are distinct fields.
+
+Enter a pseudonymous study ID, site code and UTC birth time. Reference measurements, pulse, pressure and coded interventions are entered by staff when available. Use synthetic entries for bench checks. The machine owner can give an authorized staff account read-only access to the observation page using that person's signed-in account UUID and can revoke access there. An observation link alone grants no access. Saved snapshots are visible on refresh. This workflow captures observations on demand. The separate device-key ingestion endpoint retains its existing volume-only contract.
