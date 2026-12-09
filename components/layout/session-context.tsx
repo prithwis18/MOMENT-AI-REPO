@@ -72,7 +72,7 @@ function DemoProvider({ active, children }: { active: boolean; children: React.R
 
 export function SessionProvider({ children, syncAccount }: { children: React.ReactNode; syncAccount: boolean }) {
   const pathname = usePathname()
-  const onAuthPage = ['/auth', '/login', '/forgot-password', '/verify-email', '/reset-password'].includes(pathname)
+  const onAuthPage = ['/auth', '/login', '/demo-dashboard', '/forgot-password', '/verify-email', '/reset-password'].includes(pathname)
   const onPrintPage = pathname.startsWith('/print/')
   const shouldSync = syncAccount && !onAuthPage && !onPrintPage
   const [preferences, setPreferences] = useState(defaults)

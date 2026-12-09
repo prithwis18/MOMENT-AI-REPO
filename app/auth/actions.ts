@@ -5,7 +5,8 @@ import { resolveAppBaseUrl } from '@/lib/app-url'
 import { createHash } from 'node:crypto'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { createServerSupabase } from '@/lib/supabase/server'
+import { createServerSupabase, researchIdentity } from '@/lib/supabase/server'
+import { demoMachineSerial } from '@/lib/machines/qr'
 import { permit } from '@/lib/machines/throttle'
 import { workspaceDestination } from '@/lib/supabase/redirects'
 
@@ -115,7 +116,20 @@ function demoUnavailable(reason: string): AuthResult {
 
 let demoRepair: Promise<boolean> | undefined
 
-export async function signInDemo(_: AuthResult, form: FormData): Promise<AuthResult> {
+export async function signInDemo(_: AuthResult, _form: FormData): Promise<AuthResult> {
+  return startDemo(false)
+}
+
+export async function signInFromDemoQr(_: AuthResult): Promise<AuthResult> {
+  const identity = await researchIdentity()
+  if (identity.status === 'signed-in') redirect('/')
+  if (identity.status !== 'signed-out' && identity.status !== 'expired') {
+    return demoUnavailable('Demo QR account verification unavailable')
+  }
+  return startDemo(true)
+}
+
+async function startDemo(fromQr: boolean): Promise<AuthResult> {
   const email = process.env.DEMO_EMAIL?.trim()
   const password = process.env.DEMO_PASSWORD
   const missing = [!email && 'DEMO_EMAIL missing', !password?.trim() && 'DEMO_PASSWORD missing'].filter(Boolean)
@@ -152,6 +166,13 @@ export async function signInDemo(_: AuthResult, form: FormData): Promise<AuthRes
     if (cleanup.error) console.warn('[demo-auth] Failed to clear rejected demo session')
     if (profile.error) return demoUnavailable('Demo profile query failed')
     return demoUnavailable(profile.data ? 'Demo profile is not marked read-only' : 'Demo profile missing')
+  }
+  if (fromQr) {
+    const machine = await supabase.from('machines').select('id').eq('owner_id', data.user.id).eq('serial', demoMachineSerial).maybeSingle()
+    if (machine.error || !machine.data) {
+      await supabase.auth.signOut({ scope: 'local' })
+      return demoUnavailable('Dedicated Demo machine unavailable')
+    }
   }
   redirect('/')
 }

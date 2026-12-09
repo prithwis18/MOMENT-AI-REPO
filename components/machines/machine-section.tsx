@@ -5,11 +5,11 @@ import Image from 'next/image'
 import { headers } from 'next/headers'
 import { isLocalAppUrl } from '@/lib/app-url'
 import { SubmitButton } from '@/components/machines/submit-button'
-import { scanUrl } from '@/lib/machines/qr'
+import { demoDashboardUrl, demoMachineSerial, scanUrl } from '@/lib/machines/qr'
 import { notFound } from 'next/navigation'
 import { Chip, EmptyState } from '@/components/ui/controls'
 import { DeviceKeyControls } from './device-key-controls'
-import { MachineDialog, QuickAccessQr } from './machine-dialog'
+import { DemoDashboardQr, MachineDialog, QuickAccessQr } from './machine-dialog'
 import { MachineTabs } from './machine-tabs'
 import { machineTabs } from '@/lib/machines/tabs'
 import { Fields, MachineForm, MachineMessage } from '@/components/machines/forms'
@@ -53,9 +53,11 @@ export async function MachineSection({ id, path, identity, query, standalone = f
   const today = new Date().toISOString().slice(0, 10)
   const due = calibrations?.data?.[0]?.next_due_at
   const dueStatus = due ? due < today ? 'Overdue' : due === today ? 'Due today' : 'Scheduled' : 'Unscheduled'
-  const qrUrl = scanUrl(machine.public_code, await headers())
+  const incoming = await headers()
+  const qrUrl = scanUrl(machine.public_code, incoming)
   const qrImage = resource + '/qr?v=' + machine.public_code.slice(0, 8)
   const demo = profile?.is_demo === true
+  const showDemoQr = demo && machine.serial === demoMachineSerial && Boolean(demoDashboardUrl(incoming))
   const name = demo && machine.name === 'Synthetic Demo Unit' ? 'Machine' : machine.name
   const location = demo && machine.location === 'Simulated research bench' ? 'Research bench' : machine.location
   const Title = standalone ? 'h1' : 'h2'
@@ -66,7 +68,7 @@ export async function MachineSection({ id, path, identity, query, standalone = f
     : 'Not connected'
 
   return <section className="machine-stack" aria-label="Machine workspace">
-    <header className="intro machine-heading"><Title>{name}</Title><div className="machine-links">{qrUrl && <QuickAccessQr src={qrImage}/>}</div></header>
+    <header className="intro machine-heading"><Title>{name}</Title><div className="machine-links">{qrUrl && <QuickAccessQr src={qrImage}/>}{showDemoQr && <DemoDashboardQr src={resource + '/qr?demo=1'}/>}</div></header>
     <MachineTabs active={tab} links={Object.fromEntries(machineTabs.map(({ id }) => [id, path + (path.includes("?") ? "&tab=" : "?tab=") + id]))}/>
     <MachineMessage message={query.message}/>
     {machineTabs.filter(item => item.id !== tab).map(item => <div key={item.id} role="tabpanel" id={'machine-panel-' + item.id} aria-labelledby={'machine-tab-' + item.id} hidden/>)}

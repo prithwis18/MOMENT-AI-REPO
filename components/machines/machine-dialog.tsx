@@ -22,3 +22,10 @@ export function QuickAccessQr({ src }: { src: string }) {
     <Image src={src} width={256} height={256} alt="Scan to open this machine" unoptimized/>
   </MachineDialog>
 }
+
+export function DemoDashboardQr({ src }: { src: string }) {
+  return <MachineDialog label="Demo Dashboard QR" title="Demo Dashboard QR">
+    <p className="chart-subtitle">Scan to open the read-only Demo Dashboard.</p>
+    <Image src={src} width={256} height={256} alt="Scan to open the Demo Dashboard" unoptimized/>
+  </MachineDialog>
+}
