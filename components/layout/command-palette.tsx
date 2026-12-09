@@ -7,7 +7,7 @@ import { Search } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { navigation } from '@/data/demo'
-import { useDemo, useSession } from './session-context'
+import { useSession } from './session-context'
 
 import { routeShortcuts } from '@/data/navigation-shortcuts'
 
@@ -15,15 +15,14 @@ type Item = { label: string; shortcut?: string; run: () => void }
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const router = useRouter()
   const { toggleTheme, toggleUnits, units } = useSession()
-  const { setOffset } = useDemo()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
   const resultsRef = useRef<HTMLDivElement>(null)
   const pages: Item[] = navigation.map((item, index) => ({ label: item.label, shortcut: routeShortcuts[index], run: () => router.push(item.href) }))
   const actions: Item[] = [
+    ...[{ label: 'Workspace', href: '/workspace' }, { label: 'Profile', href: '/settings/profile' }, { label: 'Account settings', href: '/settings' }, { label: 'Predictions', href: '/predictions' }].map(item => ({ label: item.label, run: () => router.push(item.href) })),
     { label: 'Toggle theme', run: toggleTheme },
     { label: `Switch units to ${units === 'mL' ? 'L' : 'mL'}`, run: toggleUnits },
-    { label: 'Return to simulation now', run: () => setOffset(0) },
   ]
   const filter = (item: Item) => item.label.toLowerCase().includes(query.trim().toLowerCase())
   const filteredPages = pages.filter(filter), filteredActions = actions.filter(filter)

@@ -37,7 +37,7 @@ export function useSystemStatus() {
 export function SystemStatusIndicator() {
   const status = useSystemStatus()
   const active = status.hardware === 'connected' || Boolean(status.modelVersion)
-  const label = active ? 'Integrations' : status.available ? 'Simulation' : 'Status unavailable'
+  const label = active ? 'Integrations' : status.available ? 'Integrations offline' : 'Status unavailable'
   return <Link href="/about#system-status" className="system-status" data-connected={active}
     aria-label={'System status: ' + label}><i aria-hidden="true"/>{label}</Link>
 }

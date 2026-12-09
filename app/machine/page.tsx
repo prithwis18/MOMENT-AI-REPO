@@ -1,4 +1,4 @@
-﻿import { notFound } from 'next/navigation'
+﻿import { notFound, redirect } from 'next/navigation'
 import { Shell } from '@/components/layout/shell'
 import { MachineSection, machineFields } from '@/components/machines/machine-section'
 import { requireIdentity, uuid } from '@/lib/machines/server'
@@ -7,6 +7,7 @@ export default async function MachinePage({ searchParams }: { searchParams: Prom
   const identity = await requireIdentity('/machine')
   const query = await searchParams
   if (query.unit && !uuid.test(query.unit)) notFound()
+  if (query.tab === 'reports') redirect(query.unit ? '/reports?unit=' + query.unit : '/reports')
   const selection = identity.supabase.from('machines').select(machineFields)
   const result = query.unit ? await selection.eq('id', query.unit).maybeSingle()
     : await selection.order('created_at').order('id').limit(1).maybeSingle()

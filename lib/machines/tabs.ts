@@ -1,7 +1,6 @@
 export const machineTabs = [
-  { id: 'overview', label: 'Overview / Live Status' },
-  { id: 'reports', label: 'Reports' },
   { id: 'calibration', label: 'Calibration' },
-  { id: 'details', label: 'Details / QR' },
+  { id: 'model', label: 'Model' },
+  { id: 'sensors', label: 'Sensors' },
+  { id: 'settings', label: 'Details / QR' },
 ] as const
-

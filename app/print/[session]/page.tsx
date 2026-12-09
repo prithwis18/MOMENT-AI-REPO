@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { sessionStatusLabel } from '@/components/sessions/status-chip'
 import { sessions } from '@/data/demo'
 import Image from 'next/image'
 import { SessionChart } from '@/components/sessions/session-chart'
@@ -36,11 +37,11 @@ async function PrivateReport({ id, units, page }: { id: string; units: 'mL' | 'L
 
   return <main className="print-page">
     <PrintHeader/>
-    <p className="print-provenance">Simulated data. Research use only.</p>
+    <p className="print-provenance">Example readings. Research use only.</p>
     <h1>Research report · {result.session.research_code}</h1>
     <p>Session created <time dateTime={result.session.created_at}>{dateTime(result.session.created_at)}</time></p>
     <section className="print-chart">
-      <h2>Simulated volume ({units}) · History page {page}</h2>
+      <h2>Volume ({units}) · History page {page}</h2>
       <ResearchObservations id={id} readings={result.readings.items} printableUnits={units}/>
     </section>
     <Link className="research-link screen-only" href={'/workspace/' + id + '/report?page=' + page}>Back to report</Link>
@@ -58,13 +59,13 @@ export default async function PrintReport({ params, searchParams }: { params: Pr
   const facts = [
     { label: 'Date', value: session.date }, { label: 'Started', value: session.started },
     { label: 'Duration', value: `${session.duration} hr` }, { label: 'Peak', value: `${formatVolume(session.peak)} ${units}` },
-    { label: 'Channels', value: String(session.channels) }, { label: 'Status', value: session.status },
+    { label: 'Channels', value: String(session.channels) }, { label: 'Status', value: sessionStatusLabel(session.status) },
   ]
   return <main className="print-page">
     <PrintHeader/>
-    <p className="print-provenance">Simulated data. Research use only.</p>
+    <p className="print-provenance">Example readings. Research use only.</p>
     <h1>Session report · {session.id}</h1>
-    <section className="print-chart"><h2>Simulated volume ({units})</h2><SessionChart id={`print-${session.id}`} values={session.curve} startLabel={session.started} endLabel={session.status === 'Simulating' ? 'Simulation now' : 'End'} units={units} printable label={`${session.id} synthetic volume over the session, peak ${formatVolume(session.peak)} ${units}`}/></section>
+    <section className="print-chart"><h2>Volume ({units})</h2><SessionChart id={`print-${session.id}`} values={session.curve} startLabel={session.started} endLabel={session.status === 'Simulating' ? 'Latest sample' : 'End'} units={units} printable label={`${session.id} example volume over the session, peak ${formatVolume(session.peak)} ${units}`}/></section>
     <dl className="print-facts">{facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
   </main>
 }
