@@ -4,6 +4,7 @@ import { RefreshReadings } from '@/components/machines/refresh-readings'
 import { Chip } from '@/components/ui/controls'
 import { deviceReadingStatus } from '@/lib/integrations/live-overview'
 import { parseReadingTelemetry } from '@/lib/integrations/contracts'
+import { benchFlowScore, benchFlowVersion } from '@/lib/integrations/bench-flow-model'
 import { accountProfile, displayTime, requireIdentity, uuid } from '@/lib/machines/server'
 
 type PlotReading = { id: string; volume_ml: number; recorded_at: string }
@@ -36,16 +37,19 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
 
   const machines = await supabase.from('machines').select('id,name,connection_verified_at').order('created_at').order('id').limit(100)
   const selected = (unit && uuid.test(unit) ? machines.data?.find(machine => machine.id === unit) : undefined) ?? machines.data?.[0]
-  const [feed, saved] = selected ? await Promise.all([
+  const [feed, saved, alerts] = selected ? await Promise.all([
     supabase.from('machine_readings').select('id,volume_ml,recorded_at,telemetry').eq('machine_id', selected.id).eq('source', 'device')
       .order('recorded_at', { ascending: false }).order('id', { ascending: false }).limit(30),
     supabase.from('machine_observations').select('measurement_time_utc,esp32_net_mass_g,esp32_rate_ml_min,device_fault')
       .eq('machine_id', selected.id).not('device_fault', 'is', null).order('measurement_time_utc', { ascending: false }).limit(1).maybeSingle(),
-  ]) : [null, null]
+    supabase.from('machine_readings').select('id,volume_ml,recorded_at,telemetry').eq('machine_id', selected.id).eq('source', 'device')
+      .in('telemetry->>warning_stage', ['1', '2', '3']).order('recorded_at', { ascending: false }).limit(20),
+  ]) : [null, null, null]
   const latest = feed?.data?.[0]
   const snapshot = saved?.data
   const status = machines.error || feed?.error ? 'Feed unavailable' : deviceReadingStatus(selected?.connection_verified_at ?? null, latest?.recorded_at ?? null, Date.now())
   const current = status === 'Live (verified)' ? parseReadingTelemetry(latest?.telemetry) : null
+  const opticalScore = benchFlowScore(current?.delta_660_adc, current?.delta_940_adc)
 
   return <>
     <RefreshReadings/>
@@ -67,6 +71,15 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
         <section className="card stat"><h2 className="stat-label">Session time</h2><div className="stat-number">{current ? Math.floor(current.session_elapsed_ms / 1000) : '—'}{current && <span className="stat-unit">s</span>}</div></section>
         <section className="card stat"><h2 className="stat-label">Net mass</h2><div className="stat-number">{current?.net_mass_g ?? '—'}{current && <span className="stat-unit">g</span>}</div></section>
         <section className="card stat"><h2 className="stat-label">Remaining capacity</h2><div className="stat-number">{current?.remaining_capacity_g ?? '—'}{current?.remaining_capacity_g != null && <span className="stat-unit">g</span>}</div></section>
+      </div>}
+      {selected && <div className="row-split">
+        <section className="card machine-stack"><h2 className="card-title">Bench warning history</h2>
+          {alerts?.error ? <p className="chart-subtitle">Warning history could not be loaded.</p> : !alerts?.data?.length ? <p className="chart-subtitle">No device warning readings recorded.</p> :
+            <ul>{alerts.data.map(row => <li key={row.id}>{displayTime(row.recorded_at)} · Stage {parseReadingTelemetry(row.telemetry)?.warning_stage ?? '—'} · {row.volume_ml} mL</li>)}</ul>}
+        </section>
+        <section className="card machine-stack"><h2 className="card-title">Optical bench model</h2>
+          <p className="chart-subtitle">{opticalScore === null ? 'Flow score unavailable for the current reading.' : `Flow score ${opticalScore.toFixed(4)} · ${benchFlowVersion}`}</p>
+        </section>
       </div>}
       {selected && <div className="row-split">
         <section className="card"><h2 className="card-title">Device volume trend</h2><VolumeHistory readings={[...(feed?.data ?? [])].reverse()}/></section>

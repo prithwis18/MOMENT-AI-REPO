@@ -52,6 +52,9 @@ function Send-BenchVolume([uri]$Endpoint, [string]$DeviceKey, [int]$Volume, $Sna
             rate_ml_min = $Snapshot.estimated_fluid_rate_ml_min
             session_elapsed_ms = $Snapshot.session_elapsed_ms
             remaining_capacity_g = $Snapshot.remaining_capacity_g
+            warning_stage = $Snapshot.warning_stage
+            delta_660_adc = $Snapshot.delta_660_adc
+            delta_940_adc = $Snapshot.delta_940_adc
         }
     } | ConvertTo-Json -Compress
     for ($attempt = 1; $attempt -le 3; $attempt++) {

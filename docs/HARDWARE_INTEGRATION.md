@@ -11,7 +11,7 @@ The device endpoint is an integration interface for research testing. There is n
 
 ## Send a reading
 
-POST /api/machines/{machine_uuid}/readings over HTTPS. Set Content-Type: application/json and Authorization: Bearer DEVICE_KEY. Limit the body to 1024 bytes. Send reading_id (UUID) and volume_ml (integer, 0 to 10000). The optional telemetry object takes net_mass_g, rate_ml_min, session_elapsed_ms, and remaining_capacity_g. Use null for an unavailable rate or capacity. Apply `20261209000200_machine_live_telemetry.sql` before deploying the updated API. Do not send names, patient identifiers, source, timestamps, or measurements from an unvalidated clinical setting.
+POST /api/machines/{machine_uuid}/readings over HTTPS. Set Content-Type: application/json and Authorization: Bearer DEVICE_KEY. Limit the body to 1024 bytes. Send reading_id (UUID) and volume_ml (integer, 0 to 10000). The optional telemetry object takes net_mass_g, rate_ml_min, session_elapsed_ms, and remaining_capacity_g, with optional warning_stage and ambient-compensated optical delta fields. Use null for unavailable measurements. Apply `20261209000200_machine_live_telemetry.sql` before deploying the updated API. Do not send names, patient identifiers, source, timestamps, or measurements from an unvalidated clinical setting.
 
 Example body
 

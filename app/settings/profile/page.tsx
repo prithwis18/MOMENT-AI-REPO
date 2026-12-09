@@ -18,7 +18,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
 
       <div><dt>Name</dt><dd>{profile.display_name || (demo ? 'Demo viewer' : email?.split('@')[0]) || 'Account member'}</dd></div>
 
-      <div><dt>Account type</dt><dd>{demo ? 'Demo account - Read-only' : 'Normal'}</dd></div>
+      <div><dt>Account type</dt><dd>{demo ? 'Demo account - Read-only' : user?.app_metadata?.moment_main_account === true ? 'Main Account' : 'Normal'}</dd></div>
       {email && <><dt>Email</dt><dd>{email} · {user?.email_confirmed_at ? 'Verified' : 'Unverified'}</dd></>}
 
       <div><dt>Created</dt><dd>{displayTime(profile.created_at)}</dd></div>

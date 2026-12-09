@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseSensorReading, parsePredictionRequest } from '../lib/integrations/contracts.ts'
 import { deviceReadingStatus } from '../lib/integrations/live-overview.ts'
+import { benchFlowScore } from '../lib/integrations/bench-flow-model.ts'
 
 const reading_id = 'de0b9124-dea9-442f-b150-27abc246b70a'
 test('validates zero and maximum and rejects fabricated device provenance', () => {
@@ -34,4 +35,15 @@ test('only recent confirmed device receipts count as live', () => {
   assert.equal(deviceReadingStatus(null, received, time + 1), 'Waiting for device')
   assert.equal(deviceReadingStatus(received, null, time + 1), 'Waiting for device')
   assert.equal(deviceReadingStatus(received, received, time - 1), 'Waiting for device')
+})
+
+test('accepts bench warning and optical deltas, rejecting supplied model output', () => {
+  const telemetry = { net_mass_g: 10, rate_ml_min: 0, session_elapsed_ms: 5000, remaining_capacity_g: 820,
+    warning_stage: 1, delta_660_adc: 4, delta_940_adc: 350 }
+  assert.deepEqual(parseSensorReading({ reading_id, volume_ml: 9, telemetry }), { reading_id, volume_ml: 9, telemetry })
+  assert.equal(parseSensorReading({ reading_id, volume_ml: 9, telemetry: { ...telemetry, warning_stage: 4 } }), null)
+  assert.equal(parseSensorReading({ reading_id, volume_ml: 9, telemetry: { ...telemetry, score: 0.9 } }), null)
+  assert.equal(benchFlowScore(4, 350), null)
+  assert.equal(benchFlowScore(null, 0), null)
+  assert.equal(benchFlowScore(0.5079047619047619, -0.014952380952380922)?.toFixed(4), '0.4994')
 })

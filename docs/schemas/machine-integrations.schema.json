@@ -10,7 +10,10 @@
         "net_mass_g": { "type": "number", "minimum": -1000, "maximum": 1000 },
         "rate_ml_min": { "type": ["number", "null"], "minimum": 0, "maximum": 1000000 },
         "session_elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
-        "remaining_capacity_g": { "type": ["number", "null"], "minimum": 0, "maximum": 1000 }
+        "remaining_capacity_g": { "type": ["number", "null"], "minimum": 0, "maximum": 1000 },
+        "warning_stage": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "delta_660_adc": { "type": ["number", "null"], "minimum": -4095, "maximum": 4095 },
+        "delta_940_adc": { "type": ["number", "null"], "minimum": -4095, "maximum": 4095 }
       }
     },
     "sensorReading": {
