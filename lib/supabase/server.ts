@@ -38,5 +38,8 @@ export async function researchIdentity() {
   if (!data?.claims?.sub || data.claims.is_anonymous === true) {
     return diagnostics === 'expired' ? { status: 'expired' } as const : { status: 'signed-out' } as const
   }
+  const gate = await withinSessionBudget(Promise.resolve(supabase.rpc('moment_account_session_allowed')))
+  if (!gate || gate.error) return { status: 'unavailable' } as const
+  if (gate.data !== true) return { status: 'expired' } as const
   return { status: 'signed-in', supabase, id: data.claims.sub } as const
 }

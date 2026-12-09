@@ -15,12 +15,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const body = await limitedIntegrationJson(request)
   if (body.status === 'oversized') return integrationError(413, 'PAYLOAD_TOO_LARGE', 'Payload exceeds 1024 bytes.')
   const reading = body.status === 'valid' ? parseSensorReading(body.value) : null
-  if (!reading) return integrationError(400, 'INVALID_INPUT', 'Send a UUID reading_id and an integer volume_ml between 0 and 10000.')
+  if (!reading) return integrationError(400, 'INVALID_INPUT', 'Send a UUID reading_id, integer volume_ml between 0 and 10000, and valid optional telemetry.')
   const client = createDeviceIngestClient()
   if (!client) return integrationError(503, 'UNAVAILABLE', 'Device ingestion is temporarily unavailable.')
   try {
     const { data, error } = await client.rpc('ingest_machine_device_reading', {
       p_machine: id, p_hash: deviceKeyHash(key), p_reading: reading.reading_id, p_volume: reading.volume_ml,
+      ...(reading.telemetry ? { p_telemetry: reading.telemetry } : {}),
     })
     if (error) throw new Error('Device ingest RPC failed')
     if (data?.status === 'unauthorized') return unauthorized()

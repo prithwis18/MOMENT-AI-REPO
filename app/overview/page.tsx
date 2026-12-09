@@ -1,4 +1,5 @@
 import { Shell } from '@/components/layout/shell'
-import { Overview } from '@/components/overview/overview'
-import { requireIdentity } from '@/lib/machines/server'
-export default async function Page() { await requireIdentity('/overview'); return <Shell><Overview/></Shell> }
+import { LiveOverview } from '@/components/overview/live-overview'
+export default async function Page({ searchParams }: { searchParams: Promise<{ unit?: string }> }) {
+  return <Shell><LiveOverview path="/overview" unit={(await searchParams).unit}/></Shell>
+}

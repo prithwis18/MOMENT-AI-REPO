@@ -1,17 +1,12 @@
 'use client'
 
-import { useActionState, useRef, useState } from 'react'
+import { useActionState, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { authenticate, signInDemo } from '@/app/auth/actions'
+import { authenticate } from '@/app/auth/actions'
 
 export function LoginPanel({ next, signIn, message }: { next: string; signIn?: boolean; message?: string }) {
   const [mode, setMode] = useState<'login' | 'signup'>(signIn ? 'login' : 'signup')
-  const demoSubmitted = useRef(false)
-  const [demo, demoAction, demoPending] = useActionState(async (state: { error?: string }, form: FormData) => {
-    try { return await signInDemo(state, form) }
-    finally { demoSubmitted.current = false }
-  }, {})
   return <main className="account-page"><section className="account-panel">
     <Link href="/" className="brand"><Image src="/brand/moment-logo.webp" alt="" width={325} height={540} unoptimized className="brand-logo" priority/><span className="wordmark">MOMENT <span className="brand-accent">AI</span></span></Link>
     {message && <p role="status">{message}</p>}
@@ -19,15 +14,6 @@ export function LoginPanel({ next, signIn, message }: { next: string; signIn?: b
     <button type="button" className="btn secondary" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
       {mode === 'login' ? 'Create an account' : 'Already have an account? Sign in'}
     </button>
-    <form action={demoAction} onSubmit={event => {
-      if (demoSubmitted.current || demoPending) event.preventDefault()
-      else demoSubmitted.current = true
-    }}>
-      <button className="btn secondary demo-account-button" disabled={demoPending} aria-busy={demoPending}>
-        {demoPending && <span className="demo-account-spinner" aria-hidden="true"/>}Demo account
-      </button>
-      {demo.error && <p role="alert">{demo.error}</p>}
-    </form>
   </section></main>
 }
 

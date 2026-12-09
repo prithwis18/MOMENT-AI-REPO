@@ -2,6 +2,20 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "MOMENT AI machine integration contracts",
   "$defs": {
+    "readingTelemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["net_mass_g", "rate_ml_min", "session_elapsed_ms", "remaining_capacity_g"],
+      "properties": {
+        "net_mass_g": { "type": "number", "minimum": -1000, "maximum": 1000 },
+        "rate_ml_min": { "type": ["number", "null"], "minimum": 0, "maximum": 1000000 },
+        "session_elapsed_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "remaining_capacity_g": { "type": ["number", "null"], "minimum": 0, "maximum": 1000 },
+        "warning_stage": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "delta_660_adc": { "type": ["number", "null"], "minimum": -4095, "maximum": 4095 },
+        "delta_940_adc": { "type": ["number", "null"], "minimum": -4095, "maximum": 4095 }
+      }
+    },
     "sensorReading": {
       "type": "object",
       "additionalProperties": false,
@@ -15,6 +29,7 @@
           "format": "uuid",
           "pattern": "^[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}$"
         },
+        "telemetry": { "$ref": "#/$defs/readingTelemetry" },
         "volume_ml": {
           "type": "integer",
           "minimum": 0,
@@ -44,6 +59,7 @@
           "minimum": 0,
           "maximum": 10000
         },
+        "telemetry": { "$ref": "#/$defs/readingTelemetry" },
         "machine_id": {
           "type": "string",
           "format": "uuid",
