@@ -11,11 +11,11 @@ export async function machineAction(form: FormData) {
   const identity = await requireIdentity('/machine')
   const { supabase } = identity
   const profile = await accountProfile(identity)
-  if (!profile || profile.is_demo) redirect(path + '&message=readonly')
+  if (!profile || profile.is_demo) redirect(create ? '/machine?message=readonly' : path + '&message=readonly')
   const requestId = textField(form, 'requestId', 36)
   const tab = textField(form, 'tab', 20)
   const resultPath = operation === 'report' ? '/reports?unit=' + id : path + '&tab=' + encodeURIComponent(tab)
-  const fail = () => redirect(resultPath + '&message=failed')
+  const fail = () => redirect(create ? '/machine?message=failed' : resultPath + '&message=failed')
   if (!uuid.test(requestId)) fail()
   if (create || operation === 'edit') {
     const name = textField(form, 'name', 80)
