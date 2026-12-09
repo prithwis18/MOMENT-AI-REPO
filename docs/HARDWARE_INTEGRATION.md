@@ -11,13 +11,13 @@ The device endpoint is an integration interface for research testing. There is n
 
 ## Send a reading
 
-POST /api/machines/{machine_uuid}/readings over HTTPS. Set Content-Type: application/json and Authorization: Bearer DEVICE_KEY. Limit the body to 1024 bytes. Send only reading_id (UUID) and volume_ml (integer, 0 to 10000). Do not send names, patient identifiers, source, timestamps, or measurements from an unvalidated clinical setting.
+POST /api/machines/{machine_uuid}/readings over HTTPS. Set Content-Type: application/json and Authorization: Bearer DEVICE_KEY. Limit the body to 1024 bytes. Send reading_id (UUID) and volume_ml (integer, 0 to 10000). The optional telemetry object takes net_mass_g, rate_ml_min, session_elapsed_ms, and remaining_capacity_g. Use null for an unavailable rate or capacity. Apply `20261209000200_machine_live_telemetry.sql` before deploying the updated API. Do not send names, patient identifiers, source, timestamps, or measurements from an unvalidated clinical setting.
 
 Example body
 
     {"reading_id":"de0b9124-dea9-442f-b150-27abc246b70a","volume_ml":84}
 
-The service assigns a UTC receipt timestamp and writes source=device. A repeated reading ID with unchanged volume returns HTTP 200 and the original timestamp. A new reading returns 201. Reusing an ID with changed values returns 409. Save pending UUIDs across retries and never generate a fresh UUID just to retry an uncertain submission.
+The service assigns a UTC receipt timestamp and writes source=device. A repeated reading ID with unchanged volume and telemetry returns HTTP 200 and the original timestamp. A new reading returns 201. Reusing an ID with changed values returns 409. Save pending UUIDs across retries and never generate a fresh UUID just to retry an uncertain submission.
 
 Arduino/ESP32 example
 
@@ -59,10 +59,10 @@ To make one real bench submission, replace the example origin and machine UUID. 
 
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Connect-MomentEsp32.ps1 -Port COM3 -SiteUrl https://example.org -MachineId 00000000-0000-4000-8000-000000000001 -Once
 
-Confirm that the script prints a successful receipt and that the machine overview shows the reading and its source. Omit `-Once` to poll every ten seconds. Stop with Ctrl+C before using the browser snapshot form or another serial monitor. The gateway rounds calibrated, fault-free estimated collected volume to the existing integer `volume_ml` contract. Network retries reuse the same reading UUID. Staff observations and vital signs use the signed-in research page below.
+Confirm that the script prints a successful receipt and that Overview shows the reading and its source. Omit `-Once` to poll every ten seconds. The regular-account Overview checks the feed every five seconds while visible and marks a reading stale after 60 seconds. Stop the gateway with Ctrl+C before using the browser snapshot form or another serial monitor. The gateway rounds calibrated, fault-free estimated collected volume to the existing integer `volume_ml` contract. Network retries reuse the same reading UUID. Staff observations and vital signs use the signed-in research page below.
 
 ## USB research observations
 
 Apply `20261209000100_machine_observations.sql` to the target Supabase database. Open the machine overview and select **Research observations**. Use a browser with Web Serial support over HTTPS, connect the ESP32 by USB, close other Serial monitors, and arm the current bench firmware. **Capture ESP32 over USB** requests one `TELEMETRY` snapshot at 115200 baud. Capture sets the UTC measurement time from the browser clock. A device fault can be saved with its sensor values unavailable. Estimated collected fluid and staff-entered reference blood loss are distinct fields.
 
-Enter a pseudonymous study ID, site code and UTC birth time. Reference measurements, pulse, pressure and coded interventions are entered by staff when available. Use synthetic entries for bench checks. The machine owner can give an authorized staff account read-only access to the observation page using that person's signed-in account UUID and can revoke access there. An observation link alone grants no access. Saved snapshots are visible on refresh. This workflow captures observations on demand. The separate device-key ingestion endpoint retains its existing volume-only contract.
+Enter a pseudonymous study ID, site code and UTC birth time. Reference measurements, pulse, pressure and coded interventions are entered by staff when available. Use synthetic entries for bench checks. The machine owner can give an authorized staff account read-only access to the observation page using that person's signed-in account UUID and can revoke access there. An observation link alone grants no access. Saved snapshots are visible on refresh. This workflow captures observations on demand. The separate device-key ingestion endpoint accepts both legacy volume-only readings and volume with device telemetry.

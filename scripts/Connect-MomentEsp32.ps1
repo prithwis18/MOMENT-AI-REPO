@@ -42,9 +42,18 @@ function Read-BenchTelemetry([System.IO.Ports.SerialPort]$Serial) {
     throw 'ESP32 did not return a supported TELEMETRY reply within three seconds.'
 }
 
-function Send-BenchVolume([uri]$Endpoint, [string]$DeviceKey, [int]$Volume) {
+function Send-BenchVolume([uri]$Endpoint, [string]$DeviceKey, [int]$Volume, $Snapshot) {
     $readingId = [guid]::NewGuid().ToString()
-    $payload = @{ reading_id = $readingId; volume_ml = $Volume } | ConvertTo-Json -Compress
+    $payload = @{
+        reading_id = $readingId
+        volume_ml = $Volume
+        telemetry = @{
+            net_mass_g = $Snapshot.net_weight_g
+            rate_ml_min = $Snapshot.estimated_fluid_rate_ml_min
+            session_elapsed_ms = $Snapshot.session_elapsed_ms
+            remaining_capacity_g = $Snapshot.remaining_capacity_g
+        }
+    } | ConvertTo-Json -Compress
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         try {
             $reply = Invoke-RestMethod -Uri $Endpoint -Method Post -ContentType 'application/json' `
@@ -105,7 +114,7 @@ try {
         $volume = Get-TransferVolume $snapshot
         if ($null -eq $volume) { 'Skipped: no valid calibrated bench volume.' }
         elseif ($DryRun) { "Dry run: eligible bench volume $volume mL." }
-        else { Send-BenchVolume $endpoint $deviceKey $volume }
+        else { Send-BenchVolume $endpoint $deviceKey $volume $snapshot }
         if (-not $Once) { Start-Sleep -Seconds $IntervalSeconds }
     } while (-not $Once)
 } finally {

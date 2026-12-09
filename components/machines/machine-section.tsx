@@ -12,6 +12,8 @@ import { MachineTabs } from './machine-tabs'
 import { machineTabs } from '@/lib/machines/tabs'
 import { Fields, MachineForm, MachineMessage } from '@/components/machines/forms'
 import { machineAction } from '@/app/machines/actions'
+import { RefreshReadings } from './refresh-readings'
+import { deviceReadingStatus } from '@/lib/integrations/live-overview'
 import { accountProfile, displayTime, requireIdentity, uuid } from '@/lib/machines/server'
 
 
@@ -39,32 +41,29 @@ export async function MachineSection({ id, path, identity, query, standalone = f
   if (!uuid.test(id)) notFound()
   const { supabase } = identity
   const tab = machineTabs.find(item => item.id === query.tab)?.id ?? 'overview'
-  const [profile, response, reports, calibrations, readings] = await Promise.all([
+  const [profile, response, reports, calibrations, readings, deviceReading] = await Promise.all([
     accountProfile(identity),
     selectedMachine ? null : supabase.from('machines').select(machineFields).eq('id', id).maybeSingle(),
     tab === 'reports' ? supabase.from('machine_reports').select('id,title,summary,created_at').eq('machine_id', id).order('created_at', { ascending: false }).limit(100) : null,
     tab === 'calibration' ? supabase.from('calibration_records').select('id,result,notes,next_due_at,calibrated_at,performed_by').eq('machine_id', id).order('calibrated_at', { ascending: false }).limit(100) : null,
     tab === 'overview' ? supabase.from('machine_readings').select('id,source,volume_ml,recorded_at').eq('machine_id', id).order('recorded_at', { ascending: false }).limit(20) : null,
+    tab === 'overview' ? supabase.from('machine_readings').select('id,source,volume_ml,recorded_at').eq('machine_id', id).eq('source', 'device').order('recorded_at', { ascending: false }).limit(1).maybeSingle() : null,
   ])
   if (response?.error) throw new Error('Could not load machine')
   const machine = selectedMachine ?? response?.data
   if (!machine) notFound()
   const writable = Boolean(profile && !profile.is_demo)
   const deviceKey = writable && tab === 'details' ? await supabase.rpc('manage_machine_device_key', { p_machine: id, p_operation: 'status' }) : null
-  // A device must have a verified connection and a recent device-origin reading.
-  const capturedAt = machine.connection_verified_at ? Date.parse(machine.connection_verified_at) : 0
-  const age = Date.now() - capturedAt
   const today = new Date().toISOString().slice(0, 10)
   const due = calibrations?.data?.[0]?.next_due_at
   const dueStatus = due ? due < today ? 'Overdue' : due === today ? 'Due today' : 'Scheduled' : 'Unscheduled'
   const qrUrl = scanUrl(machine.public_code, await headers())
   const qrImage = resource + '/qr?v=' + machine.public_code.slice(0, 8)
   const Title = standalone ? 'h1' : 'h2'
-  const latest = readings?.data?.[0]
-  const status = readings?.error ? 'Status unavailable'
-    : machine.connection_verified_at && age >= 0 && age <= 60_000 ? 'Live (verified)'
-    : machine.connection_verified_at && age > 60_000 ? 'Stale'
-    : latest?.source === 'simulated' ? 'Simulated data' : 'Not connected'
+  const latest = deviceReading?.data ?? readings?.data?.[0]
+  const deviceStatus = deviceReadingStatus(machine.connection_verified_at, deviceReading?.data?.recorded_at ?? null, Date.now())
+  const status = readings?.error || deviceReading?.error ? 'Status unavailable'
+    : deviceStatus === 'Waiting for device' && latest?.source === 'simulated' ? 'Simulated data' : deviceStatus
 
   return <section className="machine-stack" aria-label="Machine workspace">
     <header className="intro machine-heading"><div><Title>{machine.name}</Title><p className="intro-sub">Serial {machine.serial} &middot; {machine.location || 'Location unspecified'}</p></div><div className="machine-links">{profile?.is_demo && <Chip tone="lavender">Read-only demo</Chip>}{qrUrl && <QuickAccessQr src={qrImage}/>}</div></header>
@@ -73,6 +72,7 @@ export async function MachineSection({ id, path, identity, query, standalone = f
     {machineTabs.filter(item => item.id !== tab).map(item => <div key={item.id} role="tabpanel" id={'machine-panel-' + item.id} aria-labelledby={'machine-tab-' + item.id} hidden/>)}
     <div role="tabpanel" id={'machine-panel-' + tab} aria-labelledby={'machine-tab-' + tab} className="machine-stack" tabIndex={0}>
     {tab === 'overview' && <section className="card machine-stack"><div className="machine-heading"><h3 className="card-title">Live Status</h3><Chip tone={status === 'Live (verified)' ? 'sage' : status === 'Simulated data' ? 'lavender' : 'amber'}>{status}</Chip></div>
+      {!profile?.is_demo && <RefreshReadings/>}
       {writable && <Link className="control-button secondary" href={resource + '/observations'}>Research observations</Link>}
       {latest ? <div><p className="chart-subtitle">Last reading &middot; {displayTime(latest.recorded_at)}</p><div className="machine-reading"><strong>{latest.volume_ml} mL</strong>{latest.source === 'simulated' && <Chip tone="lavender">Simulated</Chip>}</div></div> : <p className="chart-subtitle">No readings to display.</p>}
       {readings?.data && readings.data.length > 1 && <details><summary>Recent readings</summary><div className="table-wrap"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Volume</th><th scope="col">Source</th></tr></thead><tbody>{readings.data.map(reading => <tr key={reading.id}><td>{displayTime(reading.recorded_at)}</td><td>{reading.volume_ml} mL</td><td>{reading.source === 'simulated' ? 'Simulated' : 'Device reading'}</td></tr>)}</tbody></table></div></details>}
