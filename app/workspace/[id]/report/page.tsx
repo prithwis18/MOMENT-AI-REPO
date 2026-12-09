@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { PatientDetails } from '@/components/reports/reports'
 import { WorkspaceLayout, WorkspaceMessage } from '@/components/sessions/workspace-layout'
 import { ResearchPagination } from '@/components/sessions/research-pagination'
 import { ResearchObservations } from '@/components/reports/research-observations'
@@ -23,8 +24,9 @@ export default async function SavedReport({ params, searchParams }: {
 
   return <WorkspaceLayout>
     <div className="intro"><h1>Research report · {session.research_code}</h1>
-      <p className="intro-sub">Created <time dateTime={session.created_at}>{dateTime(session.created_at)}</time> · Simulation</p>
+      <p className="intro-sub">Created <time dateTime={session.created_at}>{dateTime(session.created_at)}</time> · Example readings</p>
     </div>
+    <PatientDetails sessionCode={session.research_code}/>
     <section className="card research-panel">
       <nav className="research-toolbar" aria-label="Report actions">
         <Link className="research-link" href={sessionPath + '?page=' + page}>Back to session</Link>

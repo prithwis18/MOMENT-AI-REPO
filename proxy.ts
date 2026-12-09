@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
       return new NextResponse('Action request origin is not allowed.', { status: 403, headers: { 'Cache-Control': 'private, no-store' } })
     }
   }
-  const needsSession = pathname === '/' || /^\/(?:overview|login|forgot-password|verify-email|reset-password|machine|machines|m|reports|settings|workspace|api\/sessions|api\/preferences|auth|print)(?:\/|$)/.test(pathname) || /^\/api\/machines\/[^/]+\/predict$/.test(pathname)
+  const needsSession = pathname === '/' || /^\/(?:overview|demo-dashboard|login|forgot-password|verify-email|reset-password|machine|machines|m|reports|settings|workspace|api\/sessions|api\/preferences|auth|print)(?:\/|$)/.test(pathname) || /^\/api\/machines\/[^/]+\/predict$/.test(pathname)
   if (config && needsSession && pathname !== '/auth/confirm') {
     const cookieBase = 'sb-' + new URL(config.url).hostname.split('.')[0] + '-auth-token'
     const previouslySignedIn = request.cookies.getAll().some(({ name }) => name === cookieBase || name.startsWith(cookieBase + '.'))

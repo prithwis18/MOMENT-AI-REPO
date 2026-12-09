@@ -313,3 +313,8 @@ button.research-link { background:transparent; border:0; padding:0; }
 }
 
 @media print { .account-panel h1 { background:transparent; padding:0; } }
+
+.prediction-card { min-width:0; }
+.prediction-card-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; }
+.prediction-card:hover { border-color:var(--accent); }
+.prediction-card:focus-visible { outline:2px solid var(--ink); outline-offset:4px; }

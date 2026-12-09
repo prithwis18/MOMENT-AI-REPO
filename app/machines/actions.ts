@@ -14,7 +14,8 @@ export async function machineAction(form: FormData) {
   if (!profile || profile.is_demo) redirect(path + '&message=readonly')
   const requestId = textField(form, 'requestId', 36)
   const tab = textField(form, 'tab', 20)
-  const fail = () => redirect(path + '&tab=' + encodeURIComponent(tab) + '&message=failed')
+  const resultPath = operation === 'report' ? '/reports?unit=' + id : path + '&tab=' + encodeURIComponent(tab)
+  const fail = () => redirect(resultPath + '&message=failed')
   if (!uuid.test(requestId)) fail()
   if (create || operation === 'edit') {
     const name = textField(form, 'name', 80)
@@ -26,7 +27,7 @@ export async function machineAction(form: FormData) {
       ? await supabase.from('machines').insert({ id: requestId, ...values }).select('id').single()
       : await supabase.from('machines').update(values).eq('id', id).select('id').single()
     if (result.error || !result.data) fail()
-    redirect('/machine?unit=' + result.data?.id + (create ? '' : '&tab=details&message=saved'))
+    redirect('/machine?unit=' + result.data?.id + (create ? '' : '&tab=settings&message=saved'))
   }
   if (operation === 'delete' && form.get('confirm') === 'on') {
     const result = await supabase.from('machines').delete().eq('id', id).select('id').single()
@@ -36,7 +37,7 @@ export async function machineAction(form: FormData) {
   if (operation === 'rotate' && form.get('confirm') === 'on') {
     const result = await supabase.from('machines').update({ public_code: '' }).eq('id', id).select('id').single()
     if (result.error) fail()
-    redirect(path + '&tab=details&message=saved')
+    redirect(path + '&tab=settings&message=saved')
   }
 
   const record = textField(form, 'record', 36)
@@ -64,5 +65,5 @@ export async function machineAction(form: FormData) {
     const { error } = await supabase.from('machine_readings').insert({ id: requestId, machine_id: id, volume_ml: Number(volume) })
     if (error) fail()
   } else fail()
-  redirect(path + '&tab=' + encodeURIComponent(tab) + '&message=saved')
+  redirect(resultPath + '&message=saved')
 }

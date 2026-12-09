@@ -15,7 +15,7 @@ function ProjectionHero() {
   const { units, formatVolume } = useSession()
   const { moment } = useDemo()
   return <section className="card projection-hero">
-    <p className="eyebrow">{demo.prediction.horizon}-MINUTE SIMULATED FORECAST</p>
+    <p className="eyebrow">{demo.prediction.horizon}-MINUTE FORECAST</p>
     <div className="projection-number"><span className="display-number projection-delta">+<AnimatedNumber value={moment.projection - moment.volume} format={formatVolume}/></span><span className="hero-unit">{units}</span><span className="projection-target"><span aria-hidden="true">→</span><span className="sr-only">projected total</span> <span className="projection-value">{formatVolume(moment.projection)}</span> {units}</span></div>
     <ForecastChart/>
     <p className="chart-subtitle">Illustrative forecast spread: ±{formatVolume(demo.prediction.band)} {units}</p>
@@ -34,7 +34,7 @@ function SideStats() {
 
 function PredictionHistory() {
   const { units, formatVolume } = useSession()
-  return <section className="card"><h2 className="card-title">Simulated forecast history</h2><div className="prediction-table-wrap"><table className="prediction-table"><thead><tr><th scope="col">ID</th><th scope="col">Made at</th><th scope="col">Horizon</th><th scope="col">Projected</th></tr></thead><tbody>{demo.prediction.history.map(row => <tr key={row.id}><td>{row.id}</td><td>{row.time}</td><td>{demo.prediction.horizon} min</td><td>{formatVolume(row.projected)} {units}</td></tr>)}</tbody></table></div></section>
+  return <section className="card"><h2 className="card-title">Forecast history</h2><div className="prediction-table-wrap"><table className="prediction-table"><thead><tr><th scope="col">ID</th><th scope="col">Made at</th><th scope="col">Horizon</th><th scope="col">Projected</th></tr></thead><tbody>{demo.prediction.history.map(row => <tr key={row.id}><td>{row.id}</td><td>{row.time}</td><td>{demo.prediction.horizon} min</td><td>{formatVolume(row.projected)} {units}</td></tr>)}</tbody></table></div></section>
 }
 
 function ContributingSignals() {

@@ -1,10 +1,12 @@
 # Supabase email and password setup
 
-## Allow immediate password signup
+## Verify email at signup
 
-1. Open the target Supabase project. Under **Authentication → Sign In / Providers → Email**, leave the Email provider enabled and turn **Confirm email** off. Save changes. This allows signup to issue a Supabase session immediately. Email ownership is not verified at signup with this setting.
-2. Open the local Login page in a fresh browser session and create an account with an unused email. The Dashboard should open immediately and stay open after refresh. Sign out and sign in again with the new credentials.
-3. If the project still requires confirmation and Supabase returns no session, the app shows a message and protected routes still require sign-in. Existing unconfirmed accounts may need the project owner's help to confirm their address; turning off confirmation is intended for new signup.
+1. In the target project under **Authentication > Sign In / Providers > Email**, keep Email and **Confirm email** enabled.
+2. Set the Site URL to the production HTTPS origin and add its exact callback, e.g. https://moment-research.vercel.app/auth/confirm, to the Redirect URLs. The app includes a safe return path in email links. Verify that a confirmation email points to this origin.
+3. In the Confirm signup template, the cross-device confirmation link is {{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email. Keep the recovery template separate.
+4. Configure custom SMTP below. Then use a fresh controlled mailbox, open the signup confirmation link, and verify that the Dashboard loads and remains signed in on refresh.
+5. If Supabase reports over_email_send_rate_limit, check **Authentication > Rate Limits** and the SMTP provider sending limits. Avoid repeated signup retries until the applicable limit resets.
 
 ## Keep password recovery working
 

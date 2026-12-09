@@ -29,7 +29,7 @@ export default async function SessionDetails({ params, searchParams }: {
     <div className="research-grid">
       <section className="card research-panel">
         <div className="research-toolbar">
-          <h2 className="card-title">Simulated volume</h2>
+          <h2 className="card-title">Sample volume</h2>
           <Link className="research-link" href={path + '/report?page=' + page}>Open report</Link>
         </div>
         <ResearchObservations id={session.id} readings={readings.items}/>

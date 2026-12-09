@@ -1,1 +1,1 @@
-export const routeShortcuts = ['o', 's', 'p', 'e', 'r', 'm', 'c', 'u', 't', 'a']
+export const routeShortcuts = ['d', 's', 'r', 'm', 'a']

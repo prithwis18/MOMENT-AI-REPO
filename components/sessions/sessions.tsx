@@ -12,10 +12,10 @@ import { Button } from '@/components/ui/button'
 import { ListboxSelect } from '@/components/ui/listbox-select'
 import { useMediaQuery } from '@/components/ui/use-media-query'
 import { SessionChart } from './session-chart'
-import { StatusChip } from './status-chip'
+import { sessionStatusLabel, StatusChip } from './status-chip'
 
 const filters: { value: 'All' | SessionStatus; label: string }[] = [
-  { value: 'All', label: 'All sessions' }, { value: 'Simulating', label: 'Simulating' }, { value: 'Complete', label: 'Complete' }, { value: 'Review', label: 'Review' }, { value: 'Archived', label: 'Archived' },
+  { value: 'All', label: 'All sessions' }, { value: 'Simulating', label: sessionStatusLabel('Simulating') }, { value: 'Complete', label: 'Complete' }, { value: 'Review', label: 'Review' }, { value: 'Archived', label: 'Archived' },
 ]
 
 function Summary() {
@@ -42,7 +42,7 @@ function SessionDetail({ session, headingLevel = 'h2' }: { session: SessionRecor
   ]
   return <div className="session-detail">
     <div className="session-detail-head">{headingLevel === 'h2' ? <h2 className="card-title">{session.id}</h2> : <span className="card-title">{session.id}</span>}<StatusChip status={session.status}/></div>
-    <SessionChart compact id={`detail-${session.id}`} values={session.curve} startLabel={session.started} endLabel={live ? 'Simulation now' : 'End'} units={units} label={`${session.id} volume curve, peak ${formatVolume(session.peak)} ${units}`}/>
+    <SessionChart compact id={`detail-${session.id}`} values={session.curve} startLabel={session.started} endLabel={live ? 'Latest sample' : 'End'} units={units} label={`${session.id} volume curve, peak ${formatVolume(session.peak)} ${units}`}/>
     <dl className="diagnostic-rows">{rows.map(row => <div className="diagnostic-row" key={row.label}><dt>{row.label}</dt><dd className="detail-value">{row.value}</dd></div>)}</dl>
     <Link href={`/reports?session=${session.id}`} className="control-button primary">View report</Link>
   </div>
@@ -64,7 +64,7 @@ export function Sessions() {
   function select(id: string) { setSelectedId(id); if (mobile) setSheetOpen(true) }
   function clearFilters() { setQuery(''); setStatus('All') }
 
-  return <><div className="intro"><h1>Session history <span className="source-label">Simulated</span></h1><Link href="/workspace" className="research-link">Open saved sessions</Link></div>
+  return <><div className="intro"><h1>Session history</h1><Link href="/workspace" className="research-link">Open saved sessions</Link></div>
     <motion.div className="dashboard" variants={stagger} initial="hidden" animate="visible">
       <motion.div variants={fadeUp}><Summary/></motion.div>
       <motion.div variants={fadeUp} className="row-split">
@@ -73,7 +73,7 @@ export function Sessions() {
             <label className="search-field"><Search size={15} aria-hidden="true"/><span className="sr-only">Search sessions</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by session or date"/></label>
             <ListboxSelect label="Filter by status" options={filters} value={status} onChange={setStatus}/>
           </div>
-          {visible.length ? <div className="table-wrap"><table className="data-table sessions-table"><caption className="sr-only">Demonstration sessions</caption><thead><tr><th scope="col">Session</th><th scope="col">Started</th><th scope="col">Duration</th><th scope="col">Peak</th><th scope="col">Status</th></tr></thead><tbody>
+          {visible.length ? <div className="table-wrap"><table className="data-table sessions-table"><caption className="sr-only">Session history</caption><thead><tr><th scope="col">Session</th><th scope="col">Started</th><th scope="col">Duration</th><th scope="col">Peak</th><th scope="col">Status</th></tr></thead><tbody>
             {visible.map(session => <tr key={session.id} data-selected={session.id === selected?.id || undefined}>
               <td data-label="Session"><button type="button" className="row-button" aria-pressed={session.id === selected?.id} onClick={() => select(session.id)}>{session.id}<span className="sr-only">: show session details</span></button></td>
               <td data-label="Started">{session.date} · {session.started}</td>
@@ -83,7 +83,7 @@ export function Sessions() {
             </tr>)}
           </tbody></table></div> : <div className="empty-block"><h2 className="card-title">No sessions match</h2><p className="chart-subtitle">Try a different search term or status.</p><div><Button variant="secondary" onClick={clearFilters}>Clear filter</Button></div></div>}
         </section>
-        <section className="card session-detail-card" aria-label="Selected session">{selected ? <SessionDetail session={selected}/> : <div className="empty-block"><h2 className="card-title">No session selected</h2><p className="chart-subtitle">Clear the filters to see a demonstration session.</p></div>}</section>
+        <section className="card session-detail-card" aria-label="Selected session">{selected ? <SessionDetail session={selected}/> : <div className="empty-block"><h2 className="card-title">No session selected</h2><p className="chart-subtitle">Clear the filters to see a session.</p></div>}</section>
       </motion.div>
     </motion.div>
     <Dialog.Root open={sheetOpen && mobile} onOpenChange={setSheetOpen}><Dialog.Portal><Dialog.Backdrop className="sheet-backdrop"/><Dialog.Popup className="more-sheet session-sheet">

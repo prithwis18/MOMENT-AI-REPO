@@ -10,7 +10,7 @@ export function ResearchObservations({ id, readings, printableUnits }: {
 }) {
   const preferences = useSession()
   const units = printableUnits ?? preferences.units
-  if (!readings.length) return <p>No simulated readings on this page.</p>
+  if (!readings.length) return <p>No sample readings on this page.</p>
   const ordered = [...readings].reverse()
   const latest = ordered[ordered.length - 1]
   const peak = Math.max(...ordered.map(reading => reading.volume_ml))
@@ -25,14 +25,14 @@ export function ResearchObservations({ id, readings, printableUnits }: {
     <SessionChart id={id} values={ordered.map(row => row.volume_ml)} times={ordered.map(row => Date.parse(row.observed_at))}
       units={units} printable={Boolean(printableUnits)} startLabel={chartTime(ordered[0].observed_at)}
       endLabel={ordered.length > 1 ? chartTime(latest.observed_at) : ''}
-      label={ordered.length === 1 ? 'One simulated volume observation of ' + value(latest.volume_ml)
-        : 'Simulated volume by observation time in ' + units + ', peak ' + value(peak)}/>
-    <div className="research-table-wrap" tabIndex={0} role="region" aria-label="Simulated readings table">
+      label={ordered.length === 1 ? 'One sample volume observation of ' + value(latest.volume_ml)
+        : 'Sample volume by observation time in ' + units + ', peak ' + value(peak)}/>
+    <div className="research-table-wrap" tabIndex={0} role="region" aria-label="Sample readings table">
       <table className="research-table">
         <thead><tr><th scope="col">Observation time</th><th scope="col">Volume ({units})</th><th scope="col">Source</th></tr></thead>
         <tbody>{readings.map(reading => <tr key={reading.id}>
           <td><time dateTime={reading.observed_at}>{dateTime(reading.observed_at)}</time></td>
-          <td>{researchVolume(reading.volume_ml, units)}</td><td>Simulated</td>
+          <td>{researchVolume(reading.volume_ml, units)}</td><td>Example reading</td>
         </tr>)}</tbody>
       </table>
     </div>

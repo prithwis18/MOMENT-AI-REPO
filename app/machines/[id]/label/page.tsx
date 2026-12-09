@@ -14,8 +14,8 @@ export default async function Label({ params }: { params: Promise<{ id: string }
   const { data } = await identity.supabase.from('machines').select('name,serial,public_code').eq('id', id).maybeSingle()
   if (!data) notFound()
   const url = scanUrl(data.public_code, await headers())
-  return <main className="account-page"><article className="account-panel"><Link className="machine-print-hide" href={'/machine?unit=' + id + '&tab=details'}>Back to machine</Link>
-    <p>MOMENT AI</p><h1>{data.name}</h1><p>Serial: {data.serial}</p>
+  return <main className="account-page"><article className="account-panel"><Link className="machine-print-hide" href={'/machine?unit=' + id + '&tab=settings'}>Back to machine</Link>
+    <p>MOMENT AI</p><h1>{data.name === 'Synthetic Demo Unit' ? 'Machine' : data.name}</h1><p>Serial: {data.serial}</p>
     {url ? <><Image src={path + '/qr'} width={220} height={220} alt="Machine sign-in QR code" unoptimized/>{isLocalAppUrl(url) && <p className="machine-print-hide">This QR works only on your local network. Do not print it.</p>}<MachinePrintButton/></> : <p>QR codes are unavailable until APP_BASE_URL is configured.</p>}
   </article></main>
 }

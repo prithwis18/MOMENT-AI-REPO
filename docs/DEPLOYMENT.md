@@ -12,7 +12,7 @@
 1. Open **Authentication > URL Configuration** in the target Supabase Dashboard.
 2. Set **Site URL** to the public HTTPS deployment origin, for example https://moment.example.com.
 3. Add the exact **Redirect URL** https://moment.example.com/auth/confirm, replacing the example hostname with the actual deployment domain. Keep localhost callbacks on the test project as needed. Avoid wildcard production callbacks.
-4. Under the Email provider, disable Confirm email to allow immediate password signup. Configure a working SMTP sender for password recovery using [Supabase email setup](SUPABASE_EMAIL_SETUP.md).
+4. Under the Email provider, keep Confirm email enabled. Configure custom SMTP for signup confirmation and password recovery using [Supabase email setup](SUPABASE_EMAIL_SETUP.md).
 
 ## Post-deploy checks
 

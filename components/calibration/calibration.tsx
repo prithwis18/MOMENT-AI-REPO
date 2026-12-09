@@ -36,7 +36,7 @@ export function Calibration() {
   const channel = calibrationChannels[channelIndex]
   function restart() { setStep(0); setChannelIndex(0); setDone(false); setCaptured(false) }
   const panel = done ? 'done' : String(step)
-  return <><div className="intro"><h1>Calibration <span className="source-label">Simulated</span></h1></div>
+  return <><div className="intro"><h1>Calibration</h1><p className="intro-sub">Example calibration</p></div>
     <motion.div className="dashboard" variants={stagger} initial="hidden" animate="visible">
       <motion.div variants={fadeUp}><Stepper current={step} done={done}/></motion.div>
       <motion.div variants={fadeUp} className="row-split">
@@ -45,9 +45,9 @@ export function Calibration() {
             <motion.div key={panel} className="calibration-panel" initial={{ opacity: 0, y: reduced ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: duration.base, ease }}>
               {done ? <div className="calibration-complete">
                 <span className="complete-mark" aria-hidden="true"><Check size={22}/></span>
-                <h2 className="card-title">Simulation complete</h2>
-                <p className="chart-subtitle">A simulated baseline of {channel.baseline} {channel.unit} was recorded for {channel.name}.</p>
-                <div><Button variant="secondary" onClick={restart}>Restart simulation</Button></div>
+                <h2 className="card-title">Sample calibration complete</h2>
+                <p className="chart-subtitle">A sample baseline of {channel.baseline} {channel.unit} was recorded for {channel.name}.</p>
+                <div><Button variant="secondary" onClick={restart}>Restart sample calibration</Button></div>
               </div> : step === 0 ? <fieldset className="choice-group">
                 <legend className="card-title">Choose a channel to calibrate</legend>
                 {calibrationChannels.map((item, index) => <label className="choice-row" key={item.name}>
@@ -58,16 +58,16 @@ export function Calibration() {
               </fieldset> : step === 1 ? <div className="calibration-step">
                 <h2 className="card-title">Capture a baseline</h2>
                 <div className="baseline-capture">
-                  <p className="eyebrow">SIMULATED BASELINE · {channel.name.toUpperCase()}</p>
+                  <p className="eyebrow">SAMPLE BASELINE · {channel.name.toUpperCase()}</p>
                   <div className="stream-number"><span className="display-number baseline-number">{channel.baseline}</span><span className="hero-unit">{channel.unit}</span></div>
-                  <div><Button variant="secondary" onClick={() => setCaptured(true)} disabled={captured}>{captured ? 'Simulated baseline captured' : 'Capture simulated baseline'}</Button></div>
-                  <p role="status" className="chart-subtitle">{captured ? 'Baseline ready for review.' : 'Capture the simulated baseline before continuing.'}</p>
+                  <div><Button variant="secondary" onClick={() => setCaptured(true)} disabled={captured}>{captured ? 'Sample baseline captured' : 'Capture sample baseline'}</Button></div>
+                  <p role="status" className="chart-subtitle">{captured ? 'Baseline ready for review.' : 'Capture the sample baseline before continuing.'}</p>
                 </div>
               </div> : <div className="calibration-step">
                 <h2 className="card-title">Review</h2>
                 <dl className="diagnostic-rows">
                   <div className="diagnostic-row"><dt>Channel</dt><dd className="detail-value">{channel.name}</dd></div>
-                  <div className="diagnostic-row"><dt>Simulated baseline</dt><dd className="detail-value">{channel.baseline} {channel.unit}</dd></div>
+                  <div className="diagnostic-row"><dt>Sample baseline</dt><dd className="detail-value">{channel.baseline} {channel.unit}</dd></div>
                   <div className="diagnostic-row"><dt>Example timestamp</dt><dd className="detail-value">{demo.diagnostics.lastSample}</dd></div>
                 </dl>
               </div>}
@@ -75,7 +75,7 @@ export function Calibration() {
           </AnimatePresence>
           {!done && <div className="step-actions">
             <Button variant="secondary" disabled={step === 0} onClick={() => setStep(current => current - 1)}>Back</Button>
-            {step < steps.length - 1 ? <Button disabled={step === 1 && !captured} onClick={() => setStep(current => Math.min(current + 1, steps.length - 1))}>Continue</Button> : <Button onClick={() => setDone(true)}>Finish simulation</Button>}
+            {step < steps.length - 1 ? <Button disabled={step === 1 && !captured} onClick={() => setStep(current => Math.min(current + 1, steps.length - 1))}>Continue</Button> : <Button onClick={() => setDone(true)}>Finish sample calibration</Button>}
           </div>}
         </section>
         <section className="card diagnostics"><h2 className="card-title">Channel reference</h2>

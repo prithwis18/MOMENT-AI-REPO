@@ -19,7 +19,7 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
     <div className="research-grid">
       <section className="card research-panel">
         <h2 className="card-title">Saved sessions</h2>
-        {sessions.items.length === 0 && <p>{page === 1 ? 'Create a session to start recording simulated readings.' : 'There are no sessions on this page.'}</p>}
+        {sessions.items.length === 0 && <p>{page === 1 ? 'Create a session to start recording sample readings.' : 'There are no sessions on this page.'}</p>}
         <ul className="research-list">
           {sessions.items.map(session => <li key={session.id}>
             <Link className="research-link" href={'/workspace/' + session.id}>{session.research_code}</Link>

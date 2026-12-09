@@ -102,7 +102,7 @@ export function AddResearchReading({ sessionId }: { sessionId: string }) {
   }
 
   return <section className="card research-panel">
-    <h2 className="card-title">Add a simulated reading</h2>
+    <h2 className="card-title">Add a sample reading</h2>
     <form onSubmit={submit} className="research-form">
       <label>Volume ({units})
         <input type="number" inputMode={units === 'L' ? 'decimal' : 'numeric'} value={volume}
@@ -111,8 +111,8 @@ export function AddResearchReading({ sessionId }: { sessionId: string }) {
           placeholder={units === 'mL' ? '125' : '0.125'} required disabled={pending}/>
       </label>
       <p className="chart-subtitle">The server records the time when you save.</p>
-      <button className="research-button" disabled={pending || ('id' in (result ?? {}) && volume === '')}>{pending ? 'Saving…' : 'Save simulated reading'}</button>
-      <SaveFeedback result={result} path={path} success="Simulated reading saved."/>
+      <button className="research-button" disabled={pending || ('id' in (result ?? {}) && volume === '')}>{pending ? 'Saving…' : 'Save sample reading'}</button>
+      <SaveFeedback result={result} path={path} success="Sample reading saved."/>
     </form>
   </section>
 }

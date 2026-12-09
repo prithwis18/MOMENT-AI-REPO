@@ -66,10 +66,10 @@ export const calibrationChannels = [
   { name: 'Optical 940 nm', tone: 'lavender', baseline: '0.791', unit: 'a.u.' },
 ]
 export const navigation = [
-  { label: 'Dashboard', href: '/' }, { label: 'Sensors', href: '/sensors' },
-  { label: 'Predictions', href: '/predictions' }, { label: 'Sessions', href: '/sessions' },
-  { label: 'Reports', href: '/reports' }, { label: 'Models', href: '/models' },
-  { label: 'Calibration', href: '/calibration' }, { label: 'Machine', href: '/machine' }, { label: 'Settings', href: '/settings' },
+  { label: 'Dashboard', href: '/' },
+  { label: 'Sessions', href: '/sessions' },
+  { label: 'Reports', href: '/reports' },
+  { label: 'Machine', href: '/machine' },
   { label: 'About', href: '/about' },
 ]
 export function momentAt(offset: number, tick: number) {
