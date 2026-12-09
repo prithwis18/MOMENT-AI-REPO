@@ -22,10 +22,12 @@ async function convert() {
   const admin = createClient(url.origin, serviceKey, options)
   const { data, error } = await admin.auth.admin.getUserById(id)
   const user = data?.user
-  if (error || !user || user.email?.toLowerCase() !== email || !user.email_confirmed_at ||
-      user.app_metadata?.moment_demo_fixture !== true || user.app_metadata?.moment_main_account === true) {
-    throw new Error('The UUID and confirmed email do not identify an eligible MOMENT demo fixture.')
-  }
+  if (error) throw new Error(`Supabase Auth admin lookup failed (HTTP ${error.status ?? 'unknown'}). Check the project and service-role key.`)
+  if (!user) throw new Error('The Auth UUID was not found in this Supabase project.')
+  if (user.email?.trim().toLowerCase() !== email) throw new Error('The entered email differs from the email on this Auth UUID. Copy it from Authentication → Users.')
+  if (!user.email_confirmed_at) throw new Error('The Auth email is unconfirmed.')
+  if (user.app_metadata?.moment_main_account === true) throw new Error('This account is already marked Main Account.')
+  if (user.app_metadata?.moment_demo_fixture !== true) throw new Error('The Auth user does not carry the MOMENT demo fixture marker.')
   const profile = await admin.from('profiles').select('is_demo').eq('id', id).maybeSingle()
   if (profile.error || profile.data?.is_demo !== true) throw new Error('The existing profile is not a read-only demo.')
   console.log('Preflight passed for the existing confirmed demo UUID. No account data has changed.')
