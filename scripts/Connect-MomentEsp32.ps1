@@ -2,7 +2,8 @@ param(
     [string]$Port = 'COM3',
     [uri]$SiteUrl,
     [guid]$MachineId,
-    [ValidateRange(5, 300)][int]$IntervalSeconds = 10,
+    [ValidateRange(2, 300)][int]$IntervalSeconds = 10,
+    [switch]$LiveDetails,
     [switch]$Once,
     [switch]$DryRun,
     [string]$ReplayFile
@@ -44,18 +45,31 @@ function Read-BenchTelemetry([System.IO.Ports.SerialPort]$Serial) {
 
 function Send-BenchVolume([uri]$Endpoint, [string]$DeviceKey, [int]$Volume, $Snapshot) {
     $readingId = [guid]::NewGuid().ToString()
+    $telemetry = @{
+        net_mass_g = $Snapshot.net_weight_g
+        rate_ml_min = $Snapshot.estimated_fluid_rate_ml_min
+        session_elapsed_ms = $Snapshot.session_elapsed_ms
+        remaining_capacity_g = $Snapshot.remaining_capacity_g
+        warning_stage = $Snapshot.warning_stage
+        delta_660_adc = $Snapshot.delta_660_adc
+        delta_940_adc = $Snapshot.delta_940_adc
+    }
+    if ($LiveDetails) {
+        $telemetry.esp32 = @{
+            volume_ml = $Snapshot.estimated_fluid_ml
+            uptime_ms = $Snapshot.uptime_ms
+            session_number = $Snapshot.session_number
+            calibration_valid = $Snapshot.calibration_valid
+            near_capacity = $Snapshot.near_capacity
+            system_fault = $Snapshot.system_fault
+            buzzer_active = $Snapshot.buzzer_active
+            oled_online = $Snapshot.oled_online
+        }
+    }
     $payload = @{
         reading_id = $readingId
         volume_ml = $Volume
-        telemetry = @{
-            net_mass_g = $Snapshot.net_weight_g
-            rate_ml_min = $Snapshot.estimated_fluid_rate_ml_min
-            session_elapsed_ms = $Snapshot.session_elapsed_ms
-            remaining_capacity_g = $Snapshot.remaining_capacity_g
-            warning_stage = $Snapshot.warning_stage
-            delta_660_adc = $Snapshot.delta_660_adc
-            delta_940_adc = $Snapshot.delta_940_adc
-        }
+        telemetry = $telemetry
     } | ConvertTo-Json -Compress
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         try {
@@ -75,7 +89,10 @@ function Send-BenchVolume([uri]$Endpoint, [string]$DeviceKey, [int]$Volume, $Sna
             $reply.volume_ml -ne $Volume -or $reply.source -cne 'device' -or -not $reply.recorded_at) {
             throw "Website did not confirm the expected receipt for reading $readingId."
         }
-        "Received by website: $Volume mL at $($reply.recorded_at) (reading $readingId)."
+        $measurement = if ($LiveDetails -and $null -eq $Snapshot.estimated_fluid_ml) { 'ESP32 status (volume unavailable)' }
+            elseif ($LiveDetails) { "$($Snapshot.estimated_fluid_ml) mL" }
+            else { "$Volume mL" }
+        "Received by website: $measurement at $($reply.recorded_at) (reading $readingId)."
         return
     }
 }
@@ -115,7 +132,10 @@ try {
     do {
         $snapshot = Read-BenchTelemetry $serial
         $volume = Get-TransferVolume $snapshot
-        if ($null -eq $volume) { 'Skipped: no valid calibrated bench volume.' }
+        if ($null -eq $volume -and $LiveDetails -and -not $DryRun -and $null -eq $snapshot.estimated_fluid_ml) {
+            Send-BenchVolume $endpoint $deviceKey 0 $snapshot
+        }
+        elseif ($null -eq $volume) { 'Skipped: no valid calibrated bench volume.' }
         elseif ($DryRun) { "Dry run: eligible bench volume $volume mL." }
         else { Send-BenchVolume $endpoint $deviceKey $volume $snapshot }
         if (-not $Once) { Start-Sleep -Seconds $IntervalSeconds }

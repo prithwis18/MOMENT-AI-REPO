@@ -14,6 +14,7 @@ import { machineTabs } from '@/lib/machines/tabs'
 import { Fields, MachineForm, MachineMessage } from '@/components/machines/forms'
 import { machineAction } from '@/app/machines/actions'
 import { accountProfile, displayTime, requireIdentity, uuid } from '@/lib/machines/server'
+import { deviceVolume } from '@/lib/integrations/contracts'
 
 
 export const machineFields = 'id,name,serial,location,public_code,connection_verified_at,created_at'
@@ -38,7 +39,7 @@ export async function MachineSection({ id, path, identity, query, standalone = f
     accountProfile(identity),
     selectedMachine ? null : supabase.from('machines').select(machineFields).eq('id', id).maybeSingle(),
     tab === 'calibration' ? supabase.from('calibration_records').select('id,result,notes,next_due_at,calibrated_at,performed_by').eq('machine_id', id).order('calibrated_at', { ascending: false }).limit(100) : null,
-    tab === 'sensors' ? supabase.from('machine_readings').select('id,volume_ml,recorded_at').eq('machine_id', id).eq('source', 'device').order('recorded_at', { ascending: false }).limit(20) : null,
+    tab === 'sensors' ? supabase.from('machine_readings').select('id,volume_ml,recorded_at,telemetry').eq('machine_id', id).eq('source', 'device').order('recorded_at', { ascending: false }).limit(20) : null,
   ])
   if (response?.error) throw new Error('Could not load machine')
   const machine = selectedMachine ?? response?.data
@@ -60,6 +61,7 @@ export async function MachineSection({ id, path, identity, query, standalone = f
   const location = demo && machine.location === 'Simulated research bench' ? 'Research bench' : machine.location
   const Title = standalone ? 'h1' : 'h2'
   const latest = readings?.data?.[0]
+  const latestVolume = latest ? deviceVolume(latest) : null
   const status = readings?.error ? 'Status unavailable'
     : machine.connection_verified_at && age >= 0 && age <= 60_000 ? 'Live (verified)'
     : machine.connection_verified_at && age > 60_000 ? 'Stale'
@@ -73,8 +75,8 @@ export async function MachineSection({ id, path, identity, query, standalone = f
     <div role="tabpanel" id={'machine-panel-' + tab} aria-labelledby={'machine-tab-' + tab} className="machine-stack" tabIndex={0}>
     {tab === 'model' && <section className="card machine-stack"><h3 className="card-title">Optical bench model</h3><Link href={'/overview?unit=' + id} className="research-link">View device telemetry and optical score</Link></section>}
     {tab === 'sensors' && <>{!profile?.is_demo && <RefreshReadings/>}{writable && <Link className="research-link" href={resource + '/observations'}>Research observations</Link>}<section className="card machine-stack"><div className="machine-heading"><h3 className="card-title">Live Status</h3><Chip tone={status === 'Live (verified)' ? 'sage' : 'amber'}>{status}</Chip></div>
-      {latest ? <div><p className="chart-subtitle">Latest reading &middot; {displayTime(latest.recorded_at)}</p><div className="machine-reading"><strong>{latest.volume_ml} mL</strong></div></div> : <p className="chart-subtitle">No device readings to display.</p>}
-      {readings?.data && readings.data.length > 1 && <details><summary>Recent device readings</summary><div className="table-wrap"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Volume</th></tr></thead><tbody>{readings.data.map(reading => <tr key={reading.id}><td>{displayTime(reading.recorded_at)}</td><td>{reading.volume_ml} mL</td></tr>)}</tbody></table></div></details>}
+      {latest ? <div><p className="chart-subtitle">Latest device receipt &middot; {displayTime(latest.recorded_at)}</p><div className="machine-reading"><strong>{latestVolume === null ? 'Unavailable' : `${latestVolume} mL`}</strong></div></div> : <p className="chart-subtitle">No device readings to display.</p>}
+      {readings?.data && readings.data.length > 1 && <details><summary>Recent device readings</summary><div className="table-wrap"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Volume (mL)</th></tr></thead><tbody>{readings.data.map(reading => <tr key={reading.id}><td>{displayTime(reading.recorded_at)}</td><td>{deviceVolume(reading) ?? 'Unavailable'}</td></tr>)}</tbody></table></div></details>}
       <Link href={'/overview?unit=' + id} className="research-link">View live dashboard</Link>
     </section></>}
     {tab === 'calibration' && <section className="card machine-stack"><h3 className="card-title">Calibration</h3>
