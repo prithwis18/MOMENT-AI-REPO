@@ -4,6 +4,7 @@ param(
     [guid]$MachineId,
     [ValidateRange(2, 300)][int]$IntervalSeconds = 10,
     [switch]$LiveDetails,
+    [switch]$RememberDeviceKey,
     [switch]$Once,
     [switch]$DryRun,
     [string]$ReplayFile
@@ -40,7 +41,7 @@ function Read-BenchTelemetry([System.IO.Ports.SerialPort]$Serial) {
         $snapshot = Convert-BenchTelemetry $line
         if ($null -ne $snapshot) { return $snapshot }
     }
-    throw 'ESP32 did not return a supported TELEMETRY reply within three seconds.'
+    throw [TimeoutException]::new('Waiting for ESP32 telemetry after reset.')
 }
 
 function Send-BenchVolume([uri]$Endpoint, [string]$DeviceKey, [int]$Volume, $Snapshot) {
@@ -93,6 +94,17 @@ function Send-BenchVolume([uri]$Endpoint, [string]$DeviceKey, [int]$Volume, $Sna
             elseif ($LiveDetails) { "$($Snapshot.estimated_fluid_ml) mL" }
             else { "$Volume mL" }
         "Received by website: $measurement at $($reply.recorded_at) (reading $readingId)."
+        if ($script:keyToSave) {
+            try {
+                $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $script:deviceKeyFile)
+                $script:keyToSave | ConvertFrom-SecureString | Set-Content -LiteralPath $script:deviceKeyFile -Encoding Ascii -ErrorAction Stop
+            } catch {
+                Write-Warning 'Windows could not save the device key for the next gateway launch.'
+            } finally {
+                $script:keyToSave.Dispose()
+                $script:keyToSave = $null
+            }
+        }
         return
     }
 }
@@ -114,8 +126,23 @@ if (-not $DryRun) {
         $MachineId -eq [guid]::Empty) { throw 'Supply an HTTPS site origin and a machine UUID.' }
     $endpoint = [uri]::new($SiteUrl, "/api/machines/$MachineId/readings")
     $deviceKey = $env:MOMENT_DEVICE_KEY
+    $script:keyToSave = $null
+    $script:deviceKeyFile = $null
+    if ($RememberDeviceKey) {
+        $directory = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MOMENT\Gateway'
+        $scope = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($SiteUrl.GetLeftPart([UriPartial]::Authority))).Replace('+','-').Replace('/','_').TrimEnd('=')
+        $script:deviceKeyFile = Join-Path $directory "$scope-$MachineId.key"
+    }
     if (-not $deviceKey) {
-        $hidden = Read-Host 'Paste this machine device key' -AsSecureString
+        $hidden = $null
+        if ($script:deviceKeyFile -and (Test-Path -LiteralPath $script:deviceKeyFile -PathType Leaf)) {
+            try { $hidden = Get-Content -LiteralPath $script:deviceKeyFile -Raw | ConvertTo-SecureString -ErrorAction Stop }
+            catch { Write-Warning 'The saved key could not be opened by this Windows account.' }
+        }
+        if (-not $hidden) {
+            $hidden = Read-Host 'Paste this machine device key' -AsSecureString
+            if ($RememberDeviceKey) { $script:keyToSave = $hidden.Copy() }
+        }
         $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($hidden)
         try { $deviceKey = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
         finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer); $hidden.Dispose() }
@@ -127,10 +154,22 @@ $serial = [System.IO.Ports.SerialPort]::new($Port, 115200)
 $serial.ReadTimeout = 250
 $serial.WriteTimeout = 1000
 try {
-    $serial.Open()
-    Start-Sleep -Milliseconds 700
     do {
-        $snapshot = Read-BenchTelemetry $serial
+        try {
+            if (-not $serial.IsOpen) {
+                $serial.Open()
+                Start-Sleep -Milliseconds 700
+            }
+            $snapshot = Read-BenchTelemetry $serial
+        } catch {
+            $failure = $_.Exception.GetBaseException()
+            if ($Once -or ($failure -isnot [TimeoutException] -and $failure -isnot [IO.IOException] -and
+                $failure -isnot [InvalidOperationException])) { throw }
+            Write-Warning 'Waiting for ESP32 on the same USB port. The device key is retained.'
+            if ($failure -isnot [TimeoutException]) { $serial.Close() }
+            Start-Sleep -Seconds $IntervalSeconds
+            continue
+        }
         $volume = Get-TransferVolume $snapshot
         if ($null -eq $volume -and $LiveDetails -and -not $DryRun -and $null -eq $snapshot.estimated_fluid_ml) {
             Send-BenchVolume $endpoint $deviceKey 0 $snapshot
@@ -142,5 +181,6 @@ try {
     } while (-not $Once)
 } finally {
     $serial.Dispose()
+    if ($script:keyToSave) { $script:keyToSave.Dispose() }
     $deviceKey = $null
 }

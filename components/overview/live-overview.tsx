@@ -48,10 +48,16 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
   const current = parseReadingTelemetry(latest?.telemetry)
   const device = current?.esp32
   const volume = latest ? deviceVolume(latest) : null
-  const history = (feed?.data ?? []).flatMap(row => {
+  const history: PlotReading[] = []
+  let lastUptime = device?.uptime_ms ?? Infinity
+  for (const row of feed?.data ?? []) {
+    const sample = parseReadingTelemetry(row.telemetry)?.esp32
+    if (device && (!sample || sample.session_number !== device.session_number || sample.uptime_ms > lastUptime)) break
+    if (sample) lastUptime = sample.uptime_ms
     const value = deviceVolume(row)
-    return value === null ? [] : [{ ...row, volume_ml: value }]
-  }).reverse()
+    if (value !== null) history.push({ ...row, volume_ml: value })
+  }
+  history.reverse()
   const opticalScore = benchFlowScore(current?.delta_660_adc, current?.delta_940_adc)
 
   return <>
@@ -62,7 +68,7 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
         <div className="machine-heading"><h2 className="card-title">Device feed</h2><Chip tone={status === 'Live (verified)' ? 'sage' : 'amber'}>{status}</Chip></div>
         {selected ? <><p className="chart-subtitle">{selected.name}</p>
           <div><p className="eyebrow">ESTIMATED COLLECTED FLUID</p><div className="hero-number"><span className="display-number">{volume ?? '—'}</span>{volume !== null && <span className="hero-unit">mL</span>}</div></div>
-          <p className="chart-subtitle">{latest ? `Last device receipt · ${displayTime(latest.recorded_at)}` : 'No authenticated device readings yet.'}</p>
+          <p className="chart-subtitle">{latest ? <>Last device receipt · <time dateTime={latest.recorded_at}>{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' }).format(new Date(latest.recorded_at))} UTC</time></> : 'No authenticated device readings yet.'}</p>
           <div className="machine-links"><Link className="control-button secondary" href={'/machines/' + selected.id}>Machine details</Link><Link className="control-button secondary" href={'/machines/' + selected.id + '/observations'}>Research observations</Link></div>
         </> : <p className="chart-subtitle">{machines.error ? 'Machine records could not be loaded.' : 'Register a machine to view device readings.'}</p>}
       </section>
