@@ -1,5 +1,5 @@
 import { deviceVolume, parseReadingTelemetry } from '@/lib/integrations/contracts'
-import { displayTime } from '@/lib/machines/server'
+import { displayTime } from '@/lib/machines/time'
 
 type DeviceRecord = { id: string; recorded_at: string; volume_ml: number; telemetry: unknown }
 

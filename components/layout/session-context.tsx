@@ -159,7 +159,7 @@ export function SessionProvider({ children, syncAccount }: { children: React.Rea
   }, [preferences, theme, accountState])
 
   return <DisplayContext.Provider value={value}>
-    <DemoProvider active={pathname === '/' || pathname === '/predictions'}>{children}</DemoProvider>
+    <DemoProvider active={pathname === '/demo-dashboard'}>{children}</DemoProvider>
   </DisplayContext.Provider>
 }
 

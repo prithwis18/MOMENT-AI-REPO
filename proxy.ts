@@ -3,6 +3,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { resolveAppBaseUrl } from '@/lib/app-url'
 import { supabaseConfig } from '@/lib/supabase/config'
+import { authCookieNeedsRefresh } from '@/lib/supabase/refresh-hint'
 
 export async function proxy(request: NextRequest) {
   const config = supabaseConfig()
@@ -28,8 +29,11 @@ export async function proxy(request: NextRequest) {
   const needsSession = pathname === '/' || /^\/(?:overview|demo-dashboard|login|forgot-password|verify-email|reset-password|machine|machines|m|reports|settings|workspace|api\/sessions|api\/preferences|auth|print)(?:\/|$)/.test(pathname) || /^\/api\/machines\/[^/]+\/predict$/.test(pathname)
   if (config && needsSession && pathname !== '/auth/confirm') {
     const cookieBase = 'sb-' + new URL(config.url).hostname.split('.')[0] + '-auth-token'
-    const previouslySignedIn = request.cookies.getAll().some(({ name }) => name === cookieBase || name.startsWith(cookieBase + '.'))
-    try {
+    const cookies = request.cookies.getAll()
+    const previouslySignedIn = cookies.some(({ name }) => name === cookieBase || name.startsWith(cookieBase + '.'))
+    const protectedRead = request.method === 'GET' && (pathname === '/' ||
+      /^\/(?:overview|machine|machines|m|reports|settings|workspace|print)(?:\/|$)/.test(pathname))
+    if (!protectedRead || (previouslySignedIn && authCookieNeedsRefresh(cookies, cookieBase))) try {
       const supabase = createServerClient(config.url, config.key, {
         global: { fetch: boundedSupabaseFetch },
         cookieOptions: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' },

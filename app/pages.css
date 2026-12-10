@@ -256,7 +256,7 @@ button.research-link { background:transparent; border:0; padding:0; }
 /* Shared entry and interaction feedback. Motion does not change layout. */
 @keyframes moment-enter { from { opacity: .72; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes moment-skeleton { 50% { opacity: .65; } }
-.route-entrance, .machine-stack > [role='tabpanel']:not([hidden]) { animation: moment-enter var(--motion-panel) var(--motion-ease) both; }
+.route-entrance, .machine-stack > [role='tabpanel']:not([hidden]) { animation: moment-enter 90ms var(--motion-ease) both; }
 .workspace-skeleton span { animation: moment-skeleton 1.5s ease-in-out infinite; }
 .control-button, .nav a, .mobile-nav a, .mobile-nav button, .machine-tabs a, .account-panel .btn, .research-button { transition: background-color var(--motion-control) var(--motion-ease), border-color var(--motion-control) var(--motion-ease), color var(--motion-control) var(--motion-ease), transform var(--motion-control) var(--motion-ease); }
 @media (hover: hover) {
@@ -309,7 +309,7 @@ button.research-link { background:transparent; border:0; padding:0; }
   .route-entrance { animation: none; }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
-  .route-entrance > .shell > .page, .route-entrance > .account-page { animation: moment-enter var(--motion-panel) var(--motion-ease); }
+  .route-entrance > .shell > .page, .route-entrance > .account-page { animation: moment-enter 90ms var(--motion-ease); }
 }
 
 @media print { .account-panel h1 { background:transparent; padding:0; } }

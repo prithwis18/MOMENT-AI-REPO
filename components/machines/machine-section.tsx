@@ -1,4 +1,4 @@
-import { RefreshReadings } from './refresh-readings'
+import { LiveDeviceRecords } from './live-device-records'
 import Link from 'next/link'
 import Image from 'next/image'
 import { headers } from 'next/headers'
@@ -46,10 +46,6 @@ export async function MachineSection({ id, path, identity, query, standalone = f
   if (!machine || machine.serial === demoMachineSerial) notFound()
   const writable = Boolean(profile && !profile.is_demo)
   const deviceKey = writable && tab === 'settings' ? await supabase.rpc('manage_machine_device_key', { p_machine: id, p_operation: 'status' }) : null
-  // A device must have a verified connection and a recent device-origin reading.
-  const capturedAt = machine.connection_verified_at ? Date.parse(machine.connection_verified_at) : 0
-  const now = Date.now()
-  const age = now - capturedAt
   const today = new Date().toISOString().slice(0, 10)
   const due = calibrations?.data?.[0]?.next_due_at
   const dueStatus = due ? due < today ? 'Overdue' : due === today ? 'Due today' : 'Scheduled' : 'Unscheduled'
@@ -60,14 +56,6 @@ export async function MachineSection({ id, path, identity, query, standalone = f
   const name = machine.name
   const location = demo && machine.location === 'Simulated research bench' ? 'Research bench' : machine.location
   const Title = standalone ? 'h1' : 'h2'
-  const latest = readings?.data?.[0]
-  const latestVolume = latest ? deviceVolume(latest) : null
-  const sensorTelemetry = parseReadingTelemetry(latest?.telemetry)
-  const status = readings?.error ? 'Status unavailable'
-    : machine.connection_verified_at && age >= 0 && age <= 60_000 ? 'Live (verified)'
-    : machine.connection_verified_at && age > 60_000 ? 'Stale'
-    : 'Not connected'
-
   return <section className="machine-stack" aria-label="Machine workspace">
     <header className="intro machine-heading"><Title>{name}</Title><div className="machine-links">{qrUrl && <QuickAccessQr src={qrImage}/>}</div></header>
     <MachineTabs active={tab} links={Object.fromEntries(machineTabs.map(({ id }) => [id, path + (path.includes("?") ? "&tab=" : "?tab=") + id]))}/>
@@ -75,15 +63,12 @@ export async function MachineSection({ id, path, identity, query, standalone = f
     {machineTabs.filter(item => item.id !== tab).map(item => <div key={item.id} role="tabpanel" id={'machine-panel-' + item.id} aria-labelledby={'machine-tab-' + item.id} hidden/>)}
     <div role="tabpanel" id={'machine-panel-' + tab} aria-labelledby={'machine-tab-' + tab} className="machine-stack" tabIndex={0}>
     {tab === 'model' && <section className="card machine-stack"><h3 className="card-title">Optical bench model</h3><Link href={'/overview?unit=' + id} className="research-link">View device telemetry and optical score</Link></section>}
-    {tab === 'sensors' && <>{!profile?.is_demo && <RefreshReadings/>}{writable && <Link className="research-link" href={resource + '/observations'}>Research observations</Link>}<section className="card machine-stack"><div className="machine-heading"><h3 className="card-title">Live Status</h3><Chip tone={status === 'Live (verified)' ? 'sage' : 'amber'}>{status}</Chip></div>
-      {latest ? <div><p className="chart-subtitle">Latest device receipt &middot; {displayTime(latest.recorded_at)}</p><div className="machine-reading"><strong>{latestVolume === null ? 'Unavailable' : `${latestVolume} mL`}</strong></div>
-        <dl className="machine-metadata">
-          <div><dt>660 nm optical delta</dt><dd>{sensorTelemetry?.delta_660_adc ?? '—'}</dd></div>
-          <div><dt>940 nm optical delta</dt><dd>{sensorTelemetry?.delta_940_adc ?? '—'}</dd></div>
-        </dl></div> : <p className="chart-subtitle">No device readings to display.</p>}
-      {readings?.data && readings.data.length > 1 && <details><summary>Recent device readings</summary><div className="table-wrap"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Volume (mL)</th></tr></thead><tbody>{readings.data.map(reading => <tr key={reading.id}><td>{displayTime(reading.recorded_at)}</td><td>{deviceVolume(reading) ?? 'Unavailable'}</td></tr>)}</tbody></table></div></details>}
-      <Link href={'/overview?unit=' + id} className="research-link">View live dashboard</Link>
-    </section></>}
+    {tab === 'sensors' && <>{writable && <Link className="research-link" href={resource + '/observations'}>Research observations</Link>}
+      <section className="card machine-stack"><h3 className="card-title">Live Status</h3>
+        <LiveDeviceRecords key={id} machineId={id} sensors enabled={!profile?.is_demo}
+          initial={{ readings: readings?.data ?? [], verifiedAt: machine.connection_verified_at, serverTime: Date.now() }} failed={Boolean(readings?.error)}/>
+        <Link href={'/overview?unit=' + id} className="research-link">View live dashboard</Link>
+      </section></>}
     {tab === 'calibration' && <section className="card machine-stack"><h3 className="card-title">Calibration</h3>
       {calibrations?.error ? <p role="alert">Calibration records are unavailable.</p> : !calibrations?.data?.length ? <EmptyState title="No calibration records" description="Calibration history for this machine will appear here."/> : <><div className="machine-heading"><p className="chart-subtitle">Next due: {due ?? "Unscheduled"}</p><Chip tone={dueStatus === "Overdue" ? "amber" : "sage"}>{dueStatus}</Chip></div><div className="table-wrap"><table className="data-table machine-history"><thead><tr><th scope="col">Date</th><th scope="col">Performed by</th><th scope="col">Result</th><th scope="col">Next due</th>{writable && <th scope="col">Actions</th>}</tr></thead><tbody>{calibrations.data.map(item => <tr key={item.id}><td>{displayTime(item.calibrated_at)}</td><td>{item.performed_by === identity.id ? profile?.display_name || "Account owner" : "Previous operator"}</td><td>{item.result}{item.notes && <p className="chart-subtitle">{demo && item.notes === 'Simulated calibration record. No physical calibration was performed.' ? 'Example record. No physical calibration was performed.' : item.notes}</p>}</td><td>{item.next_due_at ?? "Unscheduled"}{item.next_due_at && item.next_due_at <= today && <Chip tone="amber">{item.next_due_at < today ? "Overdue" : "Due today"}</Chip>}</td>{writable && <td><details><summary>Edit calibration</summary><CalibrationForm id={id} item={item}/></details></td>}</tr>)}</tbody></table></div></>}
       {writable && <details><summary>Add record</summary><CalibrationForm id={id}/></details>}

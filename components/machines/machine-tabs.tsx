@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { KeyboardEvent } from 'react'
 
 import { machineTabs } from '@/lib/machines/tabs'
+import { NavigationHint } from '@/components/ui/navigation-hint'
 
 export function MachineTabs({ active, links }: { active: string; links: Record<string, string> }) {
   function moveFocus(event: KeyboardEvent<HTMLAnchorElement>, index: number) {
@@ -25,6 +26,6 @@ export function MachineTabs({ active, links }: { active: string; links: Record<s
   return <div className="machine-tabs" role="tablist" aria-label="Machine sections">
     {machineTabs.map(({ id, label }, index) => <Link key={id} role="tab" id={'machine-tab-' + id}
       href={links[id]} scroll={false} aria-selected={active === id} aria-controls={'machine-panel-' + id}
-      tabIndex={active === id ? 0 : -1} onKeyDown={event => moveFocus(event, index)}>{label}</Link>)}
+      tabIndex={active === id ? 0 : -1} onKeyDown={event => moveFocus(event, index)}>{label}<NavigationHint/></Link>)}
   </div>
 }

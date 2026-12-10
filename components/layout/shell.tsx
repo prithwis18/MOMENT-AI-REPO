@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Moon, Sun, UserRound } from 'lucide-react'
 import { navigation } from '@/data/demo'
 import { Button } from '@/components/ui/button'
+import { NavigationHint } from '@/components/ui/navigation-hint'
 import Image from 'next/image'
 import { Tooltip } from '@/components/ui/controls'
 import { routeShortcuts } from '@/data/navigation-shortcuts'
@@ -33,7 +34,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     (href === '/machine' && (pathname.startsWith('/machines/') || pathname.startsWith('/m/'))) ||
     (href === '/sessions' && pathname.startsWith('/workspace/'))
   const renderNavigation = () => navigation.map(item => <Link key={item.href} href={item.href}
-    className={isActive(item.href) ? 'active' : ''} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</Link>)
+    className={isActive(item.href) ? 'active' : ''} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}<NavigationHint/></Link>)
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setPaletteLoaded(true); setPalette(true); chord.current = 0; return }

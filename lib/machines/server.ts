@@ -25,6 +25,4 @@ export function textField(form: FormData, key: string, max: number) {
   return value.length <= max ? value : ''
 }
 
-export function displayTime(value: string | null | undefined) {
-  return value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(value)) + ' IST' : '—'
-}
+export { displayTime } from './time'

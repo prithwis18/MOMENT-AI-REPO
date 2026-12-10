@@ -305,3 +305,6 @@ h2,h3,p { margin:0; }
 @media (prefers-reduced-motion: reduce) { .demo-account-spinner { animation: none; } }
 
 :is(.mobile-nav, .mobile-more-sheet) :focus-visible { outline-color:var(--accent); }
+
+.navigation-hint { display:inline-block; margin-inline-start:.35em; width:.35em; height:.35em; border-radius:50%; vertical-align:middle; background:currentColor; }
+:is(.nav, .mobile-nav, .machine-tabs) a:active { opacity:.65; }
