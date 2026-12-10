@@ -76,7 +76,7 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
         {selected ? <><p className="chart-subtitle">{selected.name}</p>
           <div><p className="eyebrow">ESTIMATED COLLECTED FLUID</p><div className="hero-number"><span className="display-number">{volume ?? '—'}</span>{volume !== null && <span className="hero-unit">mL</span>}</div></div>
           <p className="chart-subtitle">{latest ? <>Last device receipt · <time dateTime={latest.recorded_at}>{displayTime(latest.recorded_at)}</time></> : 'No authenticated device readings yet.'}</p>
-          <div className="machine-links"><Link className="control-button secondary" href={'/machines/' + selected.id}>Machine details</Link><Link className="control-button secondary" href={'/reports?unit=' + selected.id}>Live records</Link><Link className="control-button secondary" href={'/machines/' + selected.id + '/observations'}>Patient research</Link><a className="control-button secondary" href="#bench-projection">Bench projection</a></div>
+          <div className="machine-links"><Link className="control-button secondary" href={'/machines/' + selected.id + '?tab=sensors'}>Machine sensors</Link><Link className="control-button secondary" href={'/reports?unit=' + selected.id}>Reports</Link><a className="control-button secondary" href="#bench-projection">Bench projection</a></div>
         </> : <p className="chart-subtitle">{machines.error ? 'Machine records could not be loaded.' : 'Register a machine to view device readings.'}</p>}
       </section>
       {selected && <div className="stats">
@@ -85,8 +85,6 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
         <section className="card stat"><h2 className="stat-label">Net mass</h2><div className="stat-number">{current?.net_mass_g ?? '—'}{current?.net_mass_g != null && <span className="stat-unit">g</span>}</div></section>
         <section className="card stat"><h2 className="stat-label">Remaining capacity</h2><div className="stat-number">{current?.remaining_capacity_g ?? '—'}{current?.remaining_capacity_g != null && <span className="stat-unit">g</span>}</div></section>
         <section className="card stat"><h2 className="stat-label">Warning stage</h2><div className="stat-number">{current?.warning_stage ?? '—'}</div></section>
-        <section className="card stat"><h2 className="stat-label">660 nm optical delta</h2><div className="stat-number">{current?.delta_660_adc ?? '—'}</div></section>
-        <section className="card stat"><h2 className="stat-label">940 nm optical delta</h2><div className="stat-number">{current?.delta_940_adc ?? '—'}</div></section>
       </div>}
       {selected && <div className="row-split">
         <section className="card machine-stack"><h2 className="card-title">Bench warning history</h2>

@@ -28,7 +28,7 @@ export function About() {
           <dl className="diagnostic-rows">
             <div className="diagnostic-row"><dt>Hardware</dt><dd className="detail-value">{hardwareLabels[status.hardware]}</dd></div>
             <div className="diagnostic-row"><dt>Model version</dt><dd className="detail-value">{status.modelVersion ?? (status.available ? 'No active model' : 'Unavailable')}</dd></div>
-            <div className="diagnostic-row"><dt>Dashboard data</dt><dd className="detail-value">Example readings</dd></div>
+            <div className="diagnostic-row"><dt>Dashboard data</dt><dd className="detail-value">{status.hardware === 'connected' ? 'Live ESP32 readings' : status.available ? 'Waiting for a recent ESP32 reading' : 'Availability unconfirmed'}</dd></div>
           </dl>
         </motion.section>
       </div>

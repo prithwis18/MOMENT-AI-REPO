@@ -2,6 +2,7 @@ import { boundedSupabaseFetch, withinSessionBudget } from './bounded-fetch'
 import { createServerClient } from '@supabase/ssr'
 import { cookies, headers } from 'next/headers'
 import { supabaseConfig } from './config'
+import { cache } from 'react'
 
 export async function createServerSupabase() {
   const config = supabaseConfig()
@@ -24,7 +25,7 @@ export async function createServerSupabase() {
   })
 }
 
-export async function researchIdentity() {
+export const researchIdentity = cache(async function researchIdentity() {
   const supabase = await createServerSupabase()
   if (!supabase) return { status: 'unconfigured' } as const
   const diagnostics = (await headers()).get('x-moment-session-state')
@@ -42,4 +43,4 @@ export async function researchIdentity() {
   if (!gate || gate.error) return { status: 'unavailable' } as const
   if (gate.data !== true) return { status: 'expired' } as const
   return { status: 'signed-in', supabase, id: data.claims.sub } as const
-}
+})

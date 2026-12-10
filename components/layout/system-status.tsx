@@ -21,7 +21,7 @@ export function SystemStatusProvider({ enabled, children }: { enabled: boolean; 
       } catch {
         if (!controller.signal.aborted) setStatus(unknownStatus)
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refresh, 30000)
+        if (!controller.signal.aborted) timer = setTimeout(refresh, 10000)
       }
     }
     void refresh()
@@ -37,7 +37,7 @@ export function useSystemStatus() {
 export function SystemStatusIndicator() {
   const status = useSystemStatus()
   const active = status.hardware === 'connected' || Boolean(status.modelVersion)
-  const label = active ? 'Integrations' : status.available ? 'Integrations offline' : 'Status unavailable'
+  const label = active ? 'ESP32 connected' : status.available ? 'ESP32 offline' : 'Status unavailable'
   return <Link href="/about#system-status" className="system-status" data-connected={active}
     aria-label={'System status: ' + label}><i aria-hidden="true"/>{label}</Link>
 }

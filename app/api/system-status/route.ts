@@ -1,18 +1,22 @@
-import { offlineStatus, parseIntegrationStatus, unknownStatus } from '@/lib/integration-status'
+import { offlineStatus, unknownStatus } from '@/lib/integration-status'
+import { researchIdentity } from '@/lib/supabase/server'
+import { demoMachineSerial } from '@/lib/machines/qr'
+import { benchFlowVersion } from '@/lib/integrations/bench-flow-model'
+import { deviceReadingStatus } from '@/lib/integrations/live-overview'
 
 export async function GET() {
-  const endpoint = process.env.MOMENT_INTEGRATION_STATUS_URL
-  let status = endpoint ? unknownStatus : offlineStatus
-  if (endpoint) {
-    try {
-      const url = new URL(endpoint)
-      if (url.protocol === 'https:' && !url.username && !url.password) {
-        const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(2500) })
-        if (response.ok) status = parseIntegrationStatus(await response.json())
-      }
-    } catch {
-      // An unavailable integration cannot confirm an active connection.
-    }
-  }
-  return Response.json(status, { headers: { 'Cache-Control': 'no-store' } })
+  const reply = (status: typeof unknownStatus) => Response.json(status, { headers: { 'Cache-Control': 'private, no-store' } })
+  const identity = await researchIdentity()
+  if (identity.status !== 'signed-in') return reply(unknownStatus)
+  const reading = await identity.supabase.from('machine_readings')
+    .select('recorded_at,telemetry,machines!inner(connection_verified_at,serial)')
+    .neq('machines.serial', demoMachineSerial).not('machines.connection_verified_at', 'is', null)
+    .eq('source', 'device').order('recorded_at', { ascending: false }).limit(1).maybeSingle()
+  if (reading.error) return reply(unknownStatus)
+  if (!reading.data) return reply(offlineStatus)
+  const machine = Array.isArray(reading.data.machines) ? reading.data.machines[0] : reading.data.machines
+  const connected = deviceReadingStatus(machine?.connection_verified_at ?? null, reading.data.recorded_at, Date.now()) === 'Live (verified)'
+  const telemetry = reading.data?.telemetry
+  return reply({ hardware: connected ? 'connected' : 'offline', available: true,
+    modelVersion: connected && telemetry && Object.hasOwn(telemetry, 'optical_flow_score') ? benchFlowVersion : null })
 }

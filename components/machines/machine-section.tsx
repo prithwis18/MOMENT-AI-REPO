@@ -14,7 +14,7 @@ import { machineTabs } from '@/lib/machines/tabs'
 import { Fields, MachineForm, MachineMessage } from '@/components/machines/forms'
 import { machineAction } from '@/app/machines/actions'
 import { accountProfile, displayTime, requireIdentity, uuid } from '@/lib/machines/server'
-import { deviceVolume } from '@/lib/integrations/contracts'
+import { deviceVolume, parseReadingTelemetry } from '@/lib/integrations/contracts'
 
 
 export const machineFields = 'id,name,serial,location,public_code,connection_verified_at,created_at'
@@ -62,6 +62,7 @@ export async function MachineSection({ id, path, identity, query, standalone = f
   const Title = standalone ? 'h1' : 'h2'
   const latest = readings?.data?.[0]
   const latestVolume = latest ? deviceVolume(latest) : null
+  const sensorTelemetry = parseReadingTelemetry(latest?.telemetry)
   const status = readings?.error ? 'Status unavailable'
     : machine.connection_verified_at && age >= 0 && age <= 60_000 ? 'Live (verified)'
     : machine.connection_verified_at && age > 60_000 ? 'Stale'
@@ -75,7 +76,11 @@ export async function MachineSection({ id, path, identity, query, standalone = f
     <div role="tabpanel" id={'machine-panel-' + tab} aria-labelledby={'machine-tab-' + tab} className="machine-stack" tabIndex={0}>
     {tab === 'model' && <section className="card machine-stack"><h3 className="card-title">Optical bench model</h3><Link href={'/overview?unit=' + id} className="research-link">View device telemetry and optical score</Link></section>}
     {tab === 'sensors' && <>{!profile?.is_demo && <RefreshReadings/>}{writable && <Link className="research-link" href={resource + '/observations'}>Research observations</Link>}<section className="card machine-stack"><div className="machine-heading"><h3 className="card-title">Live Status</h3><Chip tone={status === 'Live (verified)' ? 'sage' : 'amber'}>{status}</Chip></div>
-      {latest ? <div><p className="chart-subtitle">Latest device receipt &middot; {displayTime(latest.recorded_at)}</p><div className="machine-reading"><strong>{latestVolume === null ? 'Unavailable' : `${latestVolume} mL`}</strong></div></div> : <p className="chart-subtitle">No device readings to display.</p>}
+      {latest ? <div><p className="chart-subtitle">Latest device receipt &middot; {displayTime(latest.recorded_at)}</p><div className="machine-reading"><strong>{latestVolume === null ? 'Unavailable' : `${latestVolume} mL`}</strong></div>
+        <dl className="machine-metadata">
+          <div><dt>660 nm optical delta</dt><dd>{sensorTelemetry?.delta_660_adc ?? '—'}</dd></div>
+          <div><dt>940 nm optical delta</dt><dd>{sensorTelemetry?.delta_940_adc ?? '—'}</dd></div>
+        </dl></div> : <p className="chart-subtitle">No device readings to display.</p>}
       {readings?.data && readings.data.length > 1 && <details><summary>Recent device readings</summary><div className="table-wrap"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Volume (mL)</th></tr></thead><tbody>{readings.data.map(reading => <tr key={reading.id}><td>{displayTime(reading.recorded_at)}</td><td>{deviceVolume(reading) ?? 'Unavailable'}</td></tr>)}</tbody></table></div></details>}
       <Link href={'/overview?unit=' + id} className="research-link">View live dashboard</Link>
     </section></>}

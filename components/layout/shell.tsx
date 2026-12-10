@@ -32,7 +32,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     (href === '/' && ['/overview', '/predictions'].includes(pathname)) ||
     (href === '/machine' && (pathname.startsWith('/machines/') || pathname.startsWith('/m/'))) ||
     (href === '/sessions' && pathname.startsWith('/workspace/'))
-  const renderNavigation = () => navigation.map(item => <Link key={item.href} href={item.href} prefetch={false}
+  const renderNavigation = () => navigation.map(item => <Link key={item.href} href={item.href}
     className={isActive(item.href) ? 'active' : ''} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</Link>)
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
