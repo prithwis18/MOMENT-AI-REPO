@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { Suspense, use } from 'react'
 import { Chip } from '@/components/ui/controls'
 import { deviceVolume, parseReadingTelemetry } from '@/lib/integrations/contracts'
 import { benchFlowScore, benchFlowVersion } from '@/lib/integrations/bench-flow-model'
@@ -30,12 +31,18 @@ function VolumeHistory({ readings }: { readings: PlotReading[] }) {
   </svg></div>
 }
 
-export function DeviceDashboard({ machine, initial, warningHistory, warningFailed }: {
-  machine: { id: string; name: string }; initial: FeedSnapshot; warningHistory: LiveReading[]; warningFailed: boolean
+function WarningHistory({ archive, readings }: { archive: Promise<LiveReading[] | null>; readings: LiveReading[] }) {
+  const history = use(archive)
+  const warnings = mergeReadings(history ?? [], readings.filter(row => (parseReadingTelemetry(row.telemetry)?.warning_stage ?? 0) > 0), 20)
+  if (!warnings.length) return <p className="chart-subtitle">{history ? 'No device warning readings recorded.' : 'Warning history could not be loaded.'}</p>
+  return <ul>{warnings.map(row => <li key={row.id}>{displayTime(row.recorded_at)} · Stage {parseReadingTelemetry(row.telemetry)?.warning_stage ?? '—'} · {deviceVolume(row) ?? '—'} mL</li>)}</ul>
+}
+
+export function DeviceDashboard({ machine, initial, warningHistory }: {
+  machine: { id: string; name: string }; initial: FeedSnapshot; warningHistory: Promise<LiveReading[] | null>
 }) {
   const { readings, status, denied, now } = useDeviceFeed({ machineId: machine.id, initial, limit: 30 })
   const latest = readings[0]
-  const warnings = denied ? [] : mergeReadings(warningHistory, readings.filter(row => (parseReadingTelemetry(row.telemetry)?.warning_stage ?? 0) > 0), 20)
   const current = parseReadingTelemetry(latest?.telemetry)
   const device = current?.esp32
   const volume = latest ? deviceVolume(latest) : null
@@ -77,8 +84,9 @@ export function DeviceDashboard({ machine, initial, warningHistory, warningFaile
       </div>
       <div className="row-split">
         <section className="card machine-stack"><h2 className="card-title">Bench warning history</h2>
-          {warningFailed && !warnings.length ? <p className="chart-subtitle">Warning history could not be loaded.</p> : !warnings.length ? <p className="chart-subtitle">No device warning readings recorded.</p> :
-            <ul>{warnings.map(row => <li key={row.id}>{displayTime(row.recorded_at)} · Stage {parseReadingTelemetry(row.telemetry)?.warning_stage ?? '—'} · {deviceVolume(row) ?? '—'} mL</li>)}</ul>}
+          {!denied && <Suspense fallback={<p className="chart-subtitle" role="status">Loading warning history…</p>}>
+            <WarningHistory archive={warningHistory} readings={readings}/>
+          </Suspense>}
         </section>
         <section className="card machine-stack"><h2 className="card-title">Optical bench model</h2>
           <p className="chart-subtitle">{opticalScore == null ? 'Flow score unavailable for the current reading.' : `Flow score ${opticalScore.toFixed(4)} · ${benchFlowVersion} · ${deviceScore ? 'ESP32' : 'Server'}`}</p>
