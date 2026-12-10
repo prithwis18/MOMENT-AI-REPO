@@ -56,6 +56,8 @@ function Send-BenchVolume([uri]$Endpoint, [string]$DeviceKey, [int]$Volume, $Sna
         delta_940_adc = $Snapshot.delta_940_adc
     }
     if ($LiveDetails) {
+        $telemetry.transport = 'usb'
+        if ($Snapshot.PSObject.Properties['optical_flow_score']) { $telemetry.optical_flow_score = $Snapshot.optical_flow_score }
         $telemetry.esp32 = @{
             volume_ml = $Snapshot.estimated_fluid_ml
             uptime_ms = $Snapshot.uptime_ms

@@ -1,6 +1,9 @@
 export type ReadingTelemetry = {
   net_mass_g: number | null; rate_ml_min: number | null; session_elapsed_ms: number | null; remaining_capacity_g: number | null
   warning_stage?: number; delta_660_adc?: number | null; delta_940_adc?: number | null
+  optical_flow_score?: number | null
+  transport?: 'wifi' | 'usb'
+  device_unix_time_s?: number
   esp32?: {
     volume_ml: number | null; uptime_ms: number; session_number: number | null;
     calibration_valid: boolean; near_capacity: boolean; system_fault: boolean; buzzer_active: boolean; oled_online: boolean
@@ -38,7 +41,7 @@ export function parseSensorReading(value: unknown): SensorReading | null {
 export function parseReadingTelemetry(value: unknown): ReadingTelemetry | null {
   const row = record(value)
   const inRange = (item: unknown, min: number, max: number): item is number => typeof item === 'number' && Number.isFinite(item) && item >= min && item <= max
-  if (!row || Object.keys(row).some(key => !['net_mass_g','rate_ml_min','session_elapsed_ms','remaining_capacity_g','warning_stage','delta_660_adc','delta_940_adc','esp32'].includes(key)) ||
+  if (!row || Object.keys(row).some(key => !['net_mass_g','rate_ml_min','session_elapsed_ms','remaining_capacity_g','warning_stage','delta_660_adc','delta_940_adc','esp32','optical_flow_score','transport','device_unix_time_s'].includes(key)) ||
     (row.net_mass_g !== null && !inRange(row.net_mass_g, -1000, 1000)) ||
     (row.rate_ml_min !== null && !inRange(row.rate_ml_min, 0, 1_000_000)) ||
     (row.session_elapsed_ms !== null && (!inRange(row.session_elapsed_ms, 0, 4_294_967_295) || !Number.isInteger(row.session_elapsed_ms))) ||
@@ -62,6 +65,18 @@ export function parseReadingTelemetry(value: unknown): ReadingTelemetry | null {
       system_fault: device.system_fault, buzzer_active: device.buzzer_active, oled_online: device.oled_online,
     }
   } else if (row.net_mass_g === null || row.session_elapsed_ms === null) return null
+  if (Object.hasOwn(row, 'optical_flow_score')) {
+    if (row.optical_flow_score !== null && !inRange(row.optical_flow_score, 0, 1)) return null
+    telemetry.optical_flow_score = row.optical_flow_score
+  }
+  if (Object.hasOwn(row, 'transport')) {
+    if (row.transport !== 'wifi' && row.transport !== 'usb') return null
+    telemetry.transport = row.transport
+  }
+  if (Object.hasOwn(row, 'device_unix_time_s')) {
+    if (row.transport !== 'wifi' || !inRange(row.device_unix_time_s, 1767225600, 4102444800) || !Number.isInteger(row.device_unix_time_s)) return null
+    telemetry.device_unix_time_s = row.device_unix_time_s
+  }
   if (Object.hasOwn(row, 'warning_stage')) {
     if (!inRange(row.warning_stage, 0, 3) || !Number.isInteger(row.warning_stage)) return null
     telemetry.warning_stage = row.warning_stage

@@ -29,14 +29,14 @@ export function parseBenchSnapshot(input: string) {
   } catch { return null }
 }
 
-function utcTime(value: string) {
+function utcTime(value: string, kolkata = false) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value)) throw new Error('Invalid UTC time')
   const date = new Date(value + 'Z')
   if (!Number.isFinite(date.valueOf()) || date.toISOString().slice(0, value.length) !== value) throw new Error('Invalid UTC time')
-  return date.toISOString()
+  return new Date(date.valueOf() - (kolkata ? 330 * 60_000 : 0)).toISOString()
 }
 
-export function parseObservation(form: FormData) {
+export function parseObservation(form: FormData, receiptTime?: string, now = new Date().toISOString()) {
   const field = (key: string) => String(form.get(key) ?? '').trim()
   const code = (key: string, required: boolean) => {
     const value = field(key)
@@ -44,10 +44,11 @@ export function parseObservation(form: FormData) {
     if (!/^[a-z0-9_-]{1,48}$/i.test(value)) throw new Error('Invalid code')
     return value
   }
-  const birth_time_utc = utcTime(field('birth_time_utc'))
-  const measurement_time_utc = utcTime(field('measurement_time_utc'))
+  const eventTime = (name: string) => field(name + '_ist') ? utcTime(field(name + '_ist'), true) : utcTime(field(name + '_utc'))
+  const birth_time_utc = eventTime('birth_time')
+  const measurement_time_utc = receiptTime ?? (field('measurement_time_ist') || field('measurement_time_utc') ? eventTime('measurement_time') : now)
   const intervention_code = code('intervention_code', false)
-  const intervention_time_utc = field('intervention_time_utc') ? utcTime(field('intervention_time_utc')) : null
+  const intervention_time_utc = field('intervention_time_ist') || field('intervention_time_utc') ? eventTime('intervention_time') : null
   if (birth_time_utc > measurement_time_utc || Boolean(intervention_code) !== Boolean(intervention_time_utc) ||
     (intervention_time_utc && (intervention_time_utc < birth_time_utc || intervention_time_utc > measurement_time_utc))) throw new Error('Invalid event order')
 

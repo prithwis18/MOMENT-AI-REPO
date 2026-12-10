@@ -40,3 +40,10 @@ test('rejects invalid event times, study identifiers, and blood pressure', () =>
     { bench_snapshot: JSON.stringify({ ...telemetry, clinical_validation: true }) },
   ]) assert.throws(() => parseObservation(form(fields)))
 })
+
+test('stores Kolkata form timestamps in UTC and prefers an authenticated receipt time', () => {
+  const input = form({ birth_time_ist: '2026-12-10T00:10', measurement_time_ist: '2026-12-10T00:21' })
+  assert.equal(parseObservation(input).birth_time_utc, '2026-12-09T18:40:00.000Z')
+  assert.equal(parseObservation(input).measurement_time_utc, '2026-12-09T18:51:00.000Z')
+  assert.equal(parseObservation(input, '2026-12-09T18:55:00.000Z').measurement_time_utc, '2026-12-09T18:55:00.000Z')
+})

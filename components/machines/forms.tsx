@@ -15,6 +15,7 @@ export function MachineForm({ machine }: { machine: { id: string; name: string; 
   </form>
 }
 export function MachineMessage({ message }: { message?: string }) {
+  if (message === 'device-stale') return <p role="alert">No recent ESP32 reading is available. Wait for the live feed or save a staff-only observation.</p>
   if (message === 'saved' || message === 'deleted') return <p role="status">{message === 'saved' ? 'Changes saved.' : 'Machine deleted.'}</p>
   if (message === 'readonly') return <p role="alert">This account has read-only access.</p>
   if (message === 'failed') return <p role="alert">The change could not be saved. Check the values and try again.</p>

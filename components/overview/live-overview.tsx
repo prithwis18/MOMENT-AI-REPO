@@ -6,6 +6,7 @@ import { deviceVolume, parseReadingTelemetry } from '@/lib/integrations/contract
 import { benchFlowScore, benchFlowVersion } from '@/lib/integrations/bench-flow-model'
 import { displayTime, requireIdentity, uuid } from '@/lib/machines/server'
 import { demoMachineSerial } from '@/lib/machines/qr'
+import { projectBenchVolume } from '@/lib/integrations/bench-projection'
 
 type PlotReading = { id: string; volume_ml: number; recorded_at: string }
 
@@ -58,7 +59,13 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
     if (value !== null) history.push({ ...row, volume_ml: value })
   }
   history.reverse()
-  const opticalScore = benchFlowScore(current?.delta_660_adc, current?.delta_940_adc)
+  const deviceScore = current !== null && Object.hasOwn(current, 'optical_flow_score')
+  const opticalScore = deviceScore ? current?.optical_flow_score : benchFlowScore(current?.delta_660_adc, current?.delta_940_adc)
+  const now = Date.now()
+  const projection = latest && status === 'Live (verified)'
+    ? Array.from({ length: 6 }, (_, point) => projectBenchVolume(latest, point, now))
+    : []
+  const upper = Math.max(1, ...projection.map(value => value ?? 0))
 
   return <>
     <RefreshReadings/>
@@ -68,8 +75,8 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
         <div className="machine-heading"><h2 className="card-title">Device feed</h2><Chip tone={status === 'Live (verified)' ? 'sage' : 'amber'}>{status}</Chip></div>
         {selected ? <><p className="chart-subtitle">{selected.name}</p>
           <div><p className="eyebrow">ESTIMATED COLLECTED FLUID</p><div className="hero-number"><span className="display-number">{volume ?? '—'}</span>{volume !== null && <span className="hero-unit">mL</span>}</div></div>
-          <p className="chart-subtitle">{latest ? <>Last device receipt · <time dateTime={latest.recorded_at}>{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' }).format(new Date(latest.recorded_at))} UTC</time></> : 'No authenticated device readings yet.'}</p>
-          <div className="machine-links"><Link className="control-button secondary" href={'/machines/' + selected.id}>Machine details</Link><Link className="control-button secondary" href={'/machines/' + selected.id + '/observations'}>Research observations</Link></div>
+          <p className="chart-subtitle">{latest ? <>Last device receipt · <time dateTime={latest.recorded_at}>{displayTime(latest.recorded_at)}</time></> : 'No authenticated device readings yet.'}</p>
+          <div className="machine-links"><Link className="control-button secondary" href={'/machines/' + selected.id}>Machine details</Link><Link className="control-button secondary" href={'/reports?unit=' + selected.id}>Live records</Link><Link className="control-button secondary" href={'/machines/' + selected.id + '/observations'}>Patient research</Link><a className="control-button secondary" href="#bench-projection">Bench projection</a></div>
         </> : <p className="chart-subtitle">{machines.error ? 'Machine records could not be loaded.' : 'Register a machine to view device readings.'}</p>}
       </section>
       {selected && <div className="stats">
@@ -87,9 +94,24 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
             <ul>{alerts.data.map(row => <li key={row.id}>{displayTime(row.recorded_at)} · Stage {parseReadingTelemetry(row.telemetry)?.warning_stage ?? '—'} · {deviceVolume(row) ?? '—'} mL</li>)}</ul>}
         </section>
         <section className="card machine-stack"><h2 className="card-title">Optical bench model</h2>
-          <p className="chart-subtitle">{opticalScore === null ? 'Flow score unavailable for the current reading.' : `Flow score ${opticalScore.toFixed(4)} · ${benchFlowVersion}`}</p>
+          <p className="chart-subtitle">{opticalScore == null ? 'Flow score unavailable for the current reading.' : `Flow score ${opticalScore.toFixed(4)} · ${benchFlowVersion} · ${deviceScore ? 'ESP32' : 'Server'}`}</p>
         </section>
       </div>}
+      {selected && <section className="card machine-stack" id="bench-projection">
+        <h2 className="card-title">Five-minute bench volume projection</h2>
+        {projection[0] == null ? <p className="chart-subtitle">Waiting for a current volume, flow rate and remaining capacity.</p> : <>
+          <p className="chart-subtitle">If the current bench flow continues, estimated volume reaches {projection[5]} mL within five minutes.</p>
+          <div className="chart-area"><svg viewBox="0 0 700 195" role="img" aria-label="Projected bench volume in millilitres over five minutes">
+            <line x1="50" y1="165" x2="665" y2="165" stroke="var(--line)"/>
+            <line x1="50" y1="20" x2="665" y2="20" stroke="var(--line)"/>
+            <text x="5" y="24" fill="var(--muted)" fontSize="12">{upper} mL</text>
+            <text x="5" y="169" fill="var(--muted)" fontSize="12">0 mL</text>
+            <polyline points={projection.map((value, minute) => `${50 + minute * 123},${165 - (value ?? 0) / upper * 145}`).join(' ')} fill="none" stroke="var(--sky)" strokeWidth="3" strokeDasharray="7 5"/>
+            <text x="50" y="187" fill="var(--muted)" fontSize="12">Now</text>
+            <text x="665" y="187" textAnchor="end" fill="var(--muted)" fontSize="12">+5 min</text>
+          </svg></div>
+        </>}
+      </section>}
       {selected && <div className="row-split">
         <section className="card"><h2 className="card-title">Device volume trend</h2><VolumeHistory readings={history}/></section>
         <section className="card machine-stack"><h2 className="card-title">ESP32 status</h2>
@@ -102,6 +124,8 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
             <div><dt>Device fault</dt><dd>{device.system_fault ? 'Detected' : 'Clear'}</dd></div>
             <div><dt>Buzzer</dt><dd>{device.buzzer_active ? 'Active' : 'Off'}</dd></div>
             <div><dt>OLED</dt><dd>{device.oled_online ? 'Online' : 'Offline'}</dd></div>
+            {current?.transport && <div><dt>Connection</dt><dd>{current.transport === 'wifi' ? 'Wi-Fi' : 'USB'}</dd></div>}
+            {current?.device_unix_time_s && <div><dt>ESP32 time</dt><dd>{displayTime(new Date(current.device_unix_time_s * 1000).toISOString())}</dd></div>}
           </dl>}
         </section>
       </div>}

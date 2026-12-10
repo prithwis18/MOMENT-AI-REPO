@@ -1,5 +1,6 @@
 import { parsePredictionRequest } from '@/lib/integrations/contracts'
-import { integrationError, limitedIntegrationJson } from '@/lib/integrations/http'
+import { integrationError, limitedIntegrationJson, privateHeaders } from '@/lib/integrations/http'
+import { benchProjectionVersion, projectBenchVolume } from '@/lib/integrations/bench-projection'
 import { researchIdentity } from '@/lib/supabase/server'
 import { uuid } from '@/lib/machines/server'
 
@@ -19,6 +20,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!data) return denied()
   const body = await limitedIntegrationJson(request)
   if (body.status === 'oversized') return integrationError(413, 'PAYLOAD_TOO_LARGE', 'Payload exceeds 1024 bytes.')
-  if (body.status !== 'valid' || !parsePredictionRequest(body.value)) return integrationError(400, 'INVALID_INPUT', 'Send an integer horizon_minutes from 1 to 60.')
-  return integrationError(501, 'MODEL_NOT_CONNECTED', 'Model not connected.')
+  const input = body.status === 'valid' ? parsePredictionRequest(body.value) : null
+  if (!input) return integrationError(400, 'INVALID_INPUT', 'Send an integer horizon_minutes from 1 to 60.')
+  const latest = await identity.supabase.from('machine_readings').select('volume_ml,recorded_at,telemetry')
+    .eq('machine_id', id).eq('source', 'device').order('recorded_at', { ascending: false }).limit(1).maybeSingle()
+  if (latest.error) return integrationError(503, 'UNAVAILABLE', 'Device readings are temporarily unavailable.')
+  const now = Date.now()
+  const volume = latest.data ? projectBenchVolume(latest.data, input.horizon_minutes, now) : null
+  if (volume === null) return integrationError(503, 'UNAVAILABLE', 'A fresh volume, flow rate and capacity reading is required.')
+  return Response.json({ machine_id: id, model_version: benchProjectionVersion, generated_at: new Date(now).toISOString(),
+    predicted_volume_ml: volume }, { headers: privateHeaders })
 }

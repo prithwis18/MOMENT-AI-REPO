@@ -65,6 +65,16 @@ Confirm that the script prints a successful receipt and that Overview shows the 
 
 For the expanded live dashboard, start the gateway with `-LiveDetails -IntervalSeconds 2` after the matching website build is deployed. The feed keeps fractional ESP32 volume, calibration, OLED, buzzer, capacity, fault and session state, including status snapshots while idle or faulted. The integer API volume field remains for compatibility. The dashboard uses the ESP32 value and shows unavailable measurements as blank. A visible dashboard refreshes every five seconds.
 
+## Direct ESP32 Wi-Fi
+
+With the matching ESP32 firmware installed and the USB gateway paused, open Windows PowerShell in the website directory and run:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Provision-MomentEsp32Wifi.ps1 -Port COM3 -MachineId YOUR_MACHINE_UUID
+
+Enter the private 2.4 GHz network name and password at the prompts. The script reuses the encrypted Windows gateway key when available and transfers the configuration and the Windows-validated MOMENT trust anchor over USB. Press EN after the board acknowledges provisioning. The board obtains its time over NTP and submits physical readings over HTTPS. Keep the empty container in place on reset so bench auto-start can arm. Keep the USB gateway paused while direct Wi-Fi is working to avoid overlapping records.
+
+The dashboard shows Kolkata time for server receipts and for NTP-synchronized Wi-Fi samples. The five-minute projection extends measured bench flow up to remaining capacity and requires fresh device data. The separate optical score is calculated on the ESP32 with the existing bench coefficients and is absent outside the model's training range. Patient research reports use recorded observations, which can attach a recent authenticated receipt.
+
 Apply `20261209000100_machine_observations.sql` to the target Supabase database. Open the machine overview and select **Research observations**. Use a browser with Web Serial support over HTTPS, connect the ESP32 by USB, close other Serial monitors, and arm the current bench firmware. **Capture ESP32 over USB** requests one `TELEMETRY` snapshot at 115200 baud. Capture sets the UTC measurement time from the browser clock. A device fault can be saved with its sensor values unavailable. Estimated collected fluid and staff-entered reference blood loss are distinct fields.
 
 Enter a pseudonymous study ID, site code and UTC birth time. Reference measurements, pulse, pressure and coded interventions are entered by staff when available. Use synthetic entries for bench checks. The machine owner can give an authorized staff account read-only access to the observation page using that person's signed-in account UUID and can revoke access there. An observation link alone grants no access. Saved snapshots are visible on refresh. This workflow captures observations on demand. The separate device-key ingestion endpoint accepts both legacy volume-only readings and volume with device telemetry.

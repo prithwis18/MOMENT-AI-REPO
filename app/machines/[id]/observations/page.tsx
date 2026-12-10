@@ -3,7 +3,6 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Shell } from '@/components/layout/shell'
 import { MachineMessage } from '@/components/machines/forms'
-import { ObservationInput } from '@/components/machines/observation-input'
 import { SubmitButton } from '@/components/machines/submit-button'
 import { deviceMeasurements, staffMeasurements } from '@/lib/integrations/observations'
 import { accountProfile, displayTime, requireIdentity, uuid } from '@/lib/machines/server'
@@ -39,6 +38,7 @@ export default async function Observations({ params, searchParams }: {
       <a className="control-button secondary" href={'/machines/' + id + '/observations'}>Refresh</a></div>
       {records?.error ? <p role="alert">Observations could not be loaded.</p> : !records?.data?.length ? <p>No observations recorded.</p> :
         records.data.map((row, index) => <details className="machine-card" key={row.id} open={index === 0}><summary>{row.study_id} · {displayTime(row.measurement_time_utc)} · {row.device_fault === true ? 'Device fault' : row.device_fault === false ? 'ESP32 snapshot' : 'Staff entry'}</summary>
+          <Link className="research-link" href={'/machines/' + id + '/observations/' + row.id}>Open patient research report</Link>
           <dl className="machine-metadata">
             <div><dt>Site code</dt><dd>{row.site_code}</dd></div><div><dt>Birth time</dt><dd>{displayTime(row.birth_time_utc)}</dd></div>
             {[...staffMeasurements, ...deviceMeasurements].map(([key, label, unit]) => <div key={key}><dt>{label}</dt><dd>{row[key] == null ? 'Unavailable' : `${row[key]} ${unit}`}</dd></div>)}
@@ -53,11 +53,12 @@ export default async function Observations({ params, searchParams }: {
           <input type="hidden" name="request_id" value={randomUUID()}/>
           <label>Pseudonymous study ID<input name="study_id" maxLength={48} pattern="[a-zA-Z0-9_\-]+" required/></label>
           <label>Site code<input name="site_code" maxLength={48} pattern="[a-zA-Z0-9_\-]+" required/></label>
-          <label>Birth time (UTC)<input name="birth_time_utc" type="datetime-local" step="1" required/></label>
-          <ObservationInput/>
+          <label>Birth time (IST)<input name="birth_time_ist" type="datetime-local" step="1" required/></label>
+          <label>Measurement time (IST, optional)<input name="measurement_time_ist" type="datetime-local" step="1"/></label>
+          <label><input type="checkbox" name="attach_device"/> Attach the latest ESP32 reading and its receipt time</label>
           {staffMeasurements.map(([key, label, unit]) => <label key={key}>{label} ({unit})<input name={key} type="number" min={key === 'reference_blood_loss_ml' ? 0 : 1} max={key === 'reference_blood_loss_ml' ? 99999.99 : 400} step={key === 'reference_blood_loss_ml' ? '0.01' : '1'}/></label>)}
           <label>Intervention code<input name="intervention_code" maxLength={48} pattern="[a-zA-Z0-9_\-]+"/></label>
-          <label>Intervention time (UTC)<input name="intervention_time_utc" type="datetime-local" step="1"/></label>
+          <label>Intervention time (IST)<input name="intervention_time_ist" type="datetime-local" step="1"/></label>
           <SubmitButton>Save observation</SubmitButton>
         </form>
       </section>
