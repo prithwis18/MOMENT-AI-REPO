@@ -9,23 +9,28 @@ import { displayTime } from '@/lib/machines/time'
 import { mergeReadings, type FeedSnapshot, type LiveReading } from '@/lib/integrations/live-feed'
 import { projectBenchVolume } from '@/lib/integrations/bench-projection'
 import { useDeviceFeed } from '@/components/machines/use-device-feed'
-type PlotReading = { id: string; volume_ml: number; recorded_at: string }
+type PlotReading = { value: number | null; recorded_at: string }
 
-function VolumeHistory({ readings }: { readings: PlotReading[] }) {
-  if (readings.length < 2) return <p className="chart-subtitle">The trend appears after two device readings.</p>
+function DeviceHistory({ readings, label, unit }: { readings: PlotReading[]; label: string; unit: string }) {
+  const values = readings.flatMap(row => row.value === null ? [] : [row.value])
+  if (values.length < 2) return <p className="chart-subtitle">The trend appears after two valid device readings.</p>
   const first = Date.parse(readings[0].recorded_at)
   const last = Date.parse(readings[readings.length - 1].recorded_at)
-  const upper = Math.max(1, ...readings.map(row => row.volume_ml))
-  const points = readings.map((row, index) => {
+  const upper = Math.max(1, ...values)
+  let previous: PlotReading | undefined
+  const path = readings.map((row, index) => {
+    const disconnected = previous?.value == null || Date.parse(row.recorded_at) - Date.parse(previous.recorded_at) > 15_000
+    previous = row
+    if (row.value === null) return ''
     const fraction = first === last ? index / (readings.length - 1) : (Date.parse(row.recorded_at) - first) / (last - first)
-    return `${43 + fraction * 620},${165 - row.volume_ml / upper * 145}`
+    return `${disconnected ? 'M' : 'L'}${43 + fraction * 620},${165 - row.value / upper * 145}`
   }).join(' ')
-  return <div className="chart-area"><svg viewBox="0 0 700 195" role="img" aria-label="Recent device-received estimated fluid volume in millilitres">
+  return <div className="chart-area"><svg viewBox="0 0 700 195" role="img" aria-label={label}>
     <line x1="43" y1="165" x2="663" y2="165" stroke="var(--line)"/>
     <line x1="43" y1="20" x2="663" y2="20" stroke="var(--line)"/>
-    <text x="4" y="24" fill="var(--muted)" fontSize="12">{upper}</text>
+    <text x="4" y="24" fill="var(--muted)" fontSize="12">{Number(upper.toFixed(1))} {unit}</text>
     <text x="4" y="169" fill="var(--muted)" fontSize="12">0</text>
-    <polyline points={points} fill="none" stroke="var(--sky)" strokeWidth="3" strokeLinejoin="round"/>
+    <path d={path} fill="none" stroke="var(--sky)" strokeWidth="3" strokeLinejoin="round"/>
     <text x="43" y="188" fill="var(--muted)" fontSize="12">{displayTime(readings[0].recorded_at)}</text>
     <text x="663" y="188" textAnchor="end" fill="var(--muted)" fontSize="12">{displayTime(readings[readings.length - 1].recorded_at)}</text>
   </svg></div>
@@ -47,15 +52,20 @@ export function DeviceDashboard({ machine, initial, warningHistory }: {
   const device = current?.esp32
   const volume = latest ? deviceVolume(latest) : null
   const history: PlotReading[] = []
+  const flow: PlotReading[] = []
   let lastUptime = device?.uptime_ms ?? Infinity
   for (const row of readings) {
-    const sample = parseReadingTelemetry(row.telemetry)?.esp32
+    const telemetry = parseReadingTelemetry(row.telemetry)
+    const sample = telemetry?.esp32
     if (device && (!sample || sample.session_number !== device.session_number || sample.uptime_ms > lastUptime)) break
     if (sample) lastUptime = sample.uptime_ms
-    const value = deviceVolume(row)
-    if (value !== null) history.push({ ...row, volume_ml: value })
+    const value = sample ? sample.volume_ml : row.volume_ml
+    history.push({ recorded_at: row.recorded_at, value })
+    flow.push({ recorded_at: row.recorded_at, value: value === null ? null : telemetry?.rate_ml_min ?? null })
   }
   history.reverse()
+  flow.reverse()
+  const rates = flow.flatMap(row => row.value === null ? [] : [row.value])
   const deviceScore = current !== null && Object.hasOwn(current, 'optical_flow_score')
   const opticalScore = deviceScore ? current?.optical_flow_score : benchFlowScore(current?.delta_660_adc, current?.delta_940_adc)
   const projection = latest && status === 'Live'
@@ -89,11 +99,12 @@ export function DeviceDashboard({ machine, initial, warningHistory }: {
           </Suspense>}
         </section>
         <section className="card machine-stack"><h2 className="card-title">Optical bench model</h2>
-          <p className="chart-subtitle">{opticalScore == null ? 'Flow score unavailable for the current reading.' : `Flow score ${opticalScore.toFixed(4)} · ${benchFlowVersion} · ${deviceScore ? 'ESP32' : 'Server'}`}</p>
+          <p className="chart-subtitle">{opticalScore == null ? 'Optical Model Unavailable' : `Flow score ${opticalScore.toFixed(4)} · ${benchFlowVersion} · ${deviceScore ? 'ESP32' : 'Server'}`}</p>
         </section>
       </div>
       <section className="card machine-stack" id="bench-projection">
         <h2 className="card-title">Five-minute bench volume projection</h2>
+        <p className="chart-subtitle">Constant-rate bench baseline. A validated prediction interval is unavailable.</p>
         {projection[0] == null ? <p className="chart-subtitle">Waiting for a current volume, flow rate and remaining capacity.</p> : <>
           <p className="chart-subtitle">If the current bench flow continues, estimated volume reaches {projection[5]} mL within five minutes.</p>
           <div className="chart-area"><svg viewBox="0 0 700 195" role="img" aria-label="Projected bench volume in millilitres over five minutes">
@@ -108,7 +119,11 @@ export function DeviceDashboard({ machine, initial, warningHistory }: {
         </>}
       </section>
       <div className="row-split">
-        <section className="card"><h2 className="card-title">Device volume trend</h2><VolumeHistory readings={history}/></section>
+        <section className="card"><h2 className="card-title">Device volume trend</h2><DeviceHistory readings={history} label="Estimated collected fluid in millilitres over time" unit="mL"/></section>
+        <section className="card"><h2 className="card-title">Device flow trend</h2>
+          {rates.length > 0 && <p className="chart-subtitle">Recent average {(rates.reduce((sum, rate) => sum + rate, 0) / rates.length).toFixed(1)} mL/min · Peak {Math.max(...rates).toFixed(1)} mL/min</p>}
+          <DeviceHistory readings={flow} label="Observed bench flow rate in millilitres per minute over time" unit="mL/min"/>
+        </section>
         <section className="card machine-stack"><h2 className="card-title">ESP32 status</h2>
           {!device ? <p className="chart-subtitle">Waiting for ESP32 status telemetry.</p> :
           <dl className="machine-metadata">

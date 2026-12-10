@@ -30,7 +30,7 @@ export default async function Observations({ params, searchParams }: {
     <header className="intro machine-heading"><div><h1>Research observations</h1>{owner && <p className="intro-sub">{machine.data?.name}</p>}</div>
       {owner && <Link className="control-button secondary" href={'/machines/' + id}>Machine overview</Link>}
     </header>
-    <p className="chart-subtitle">Bench and approved research use. Saved observations show measurement time and source. Clinical PPH prediction is unavailable.</p>
+    <p className="chart-subtitle">Bench and approved research use. Clinical PPH Risk Prediction Unavailable.</p>
     <MachineMessage message={message}/>
     {!allowed && <section className="card machine-stack"><p>Observation access is unavailable. Share your account ID with the machine owner to request access.</p>
       <code>{identity.id}</code></section>}
