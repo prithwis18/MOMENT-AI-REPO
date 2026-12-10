@@ -1,6 +1,5 @@
-import { Shell } from '@/components/layout/shell'
-import { Calibration } from '@/components/calibration/calibration'
+import { redirect } from 'next/navigation'
 
 export default function Page() {
-  return <Shell><Calibration/></Shell>
+  redirect('/machine?tab=calibration')
 }

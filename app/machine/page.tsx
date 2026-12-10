@@ -5,6 +5,7 @@ import { accountProfile, requireIdentity, uuid } from '@/lib/machines/server'
 import { Fields, MachineMessage } from '@/components/machines/forms'
 import { SubmitButton } from '@/components/machines/submit-button'
 import { machineAction } from '@/app/machines/actions'
+import { demoMachineSerial } from '@/lib/machines/qr'
 
 export default async function MachinePage({ searchParams }: { searchParams: Promise<{ unit?: string; tab?: string; message?: string }> }) {
   const identity = await requireIdentity('/machine')
@@ -12,9 +13,9 @@ export default async function MachinePage({ searchParams }: { searchParams: Prom
   const query = await searchParams
   if (query.unit && !uuid.test(query.unit)) notFound()
   if (query.tab === 'reports') redirect(query.unit ? '/reports?unit=' + query.unit : '/reports')
-  const selection = identity.supabase.from('machines').select(machineFields)
+  const selection = identity.supabase.from('machines').select(machineFields).neq('serial', demoMachineSerial)
   const result = query.unit ? await selection.eq('id', query.unit).maybeSingle()
-    : await selection.order('created_at').order('id').limit(1).maybeSingle()
+    : await selection.order('connection_verified_at', { ascending: false, nullsFirst: false }).order('created_at').order('id').limit(1).maybeSingle()
   if (query.unit && !result.data && !result.error) notFound()
   return <Shell>{profile && !profile.is_demo && <section className="card machine-stack">
     <details><summary>Register ESP32 machine</summary>

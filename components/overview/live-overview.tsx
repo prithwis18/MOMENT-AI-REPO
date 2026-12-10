@@ -1,11 +1,11 @@
 import Link from 'next/link'
-import { Overview } from './overview'
 import { RefreshReadings } from '@/components/machines/refresh-readings'
 import { Chip } from '@/components/ui/controls'
 import { deviceReadingStatus } from '@/lib/integrations/live-overview'
 import { parseReadingTelemetry } from '@/lib/integrations/contracts'
 import { benchFlowScore, benchFlowVersion } from '@/lib/integrations/bench-flow-model'
-import { accountProfile, displayTime, requireIdentity, uuid } from '@/lib/machines/server'
+import { displayTime, requireIdentity, uuid } from '@/lib/machines/server'
+import { demoMachineSerial } from '@/lib/machines/qr'
 
 type PlotReading = { id: string; volume_ml: number; recorded_at: string }
 
@@ -32,11 +32,11 @@ function VolumeHistory({ readings }: { readings: PlotReading[] }) {
 export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; unit?: string }) {
   const identity = await requireIdentity(path)
   const { supabase } = identity
-  const profile = await accountProfile(identity)
-  if (profile?.is_demo) return <Overview/>
-
-  const machines = await supabase.from('machines').select('id,name,connection_verified_at').order('created_at').order('id').limit(100)
-  const selected = (unit && uuid.test(unit) ? machines.data?.find(machine => machine.id === unit) : undefined) ?? machines.data?.[0]
+  const machines = await supabase.from('machines').select('id,name,connection_verified_at').neq('serial', demoMachineSerial)
+    .order('connection_verified_at', { ascending: false, nullsFirst: false }).order('created_at').order('id').limit(100)
+  const selected = (unit && uuid.test(unit) ? machines.data?.find(machine => machine.id === unit) : undefined)
+    ?? machines.data?.find(machine => machine.name.trim().toLowerCase() === 'moment esp32 bench')
+    ?? machines.data?.[0]
   const [feed, saved, alerts] = selected ? await Promise.all([
     supabase.from('machine_readings').select('id,volume_ml,recorded_at,telemetry').eq('machine_id', selected.id).eq('source', 'device')
       .order('recorded_at', { ascending: false }).order('id', { ascending: false }).limit(30),
@@ -48,7 +48,7 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
   const latest = feed?.data?.[0]
   const snapshot = saved?.data
   const status = machines.error || feed?.error ? 'Feed unavailable' : deviceReadingStatus(selected?.connection_verified_at ?? null, latest?.recorded_at ?? null, Date.now())
-  const current = status === 'Live (verified)' ? parseReadingTelemetry(latest?.telemetry) : null
+  const current = parseReadingTelemetry(latest?.telemetry)
   const opticalScore = benchFlowScore(current?.delta_660_adc, current?.delta_940_adc)
 
   return <>
@@ -57,9 +57,6 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
     <div className="dashboard">
       <section className="card machine-stack">
         <div className="machine-heading"><h2 className="card-title">Device feed</h2><Chip tone={status === 'Live (verified)' ? 'sage' : 'amber'}>{status}</Chip></div>
-        {(machines.data?.length ?? 0) > 1 && <form action={path} className="machine-form"><label>Machine<select name="unit" defaultValue={selected?.id}>
-          {machines.data?.map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>)}
-        </select></label><button className="control-button secondary" type="submit">View machine</button></form>}
         {selected ? <><p className="chart-subtitle">{selected.name}</p>
           <div><p className="eyebrow">ESTIMATED COLLECTED FLUID</p><div className="hero-number"><span className="display-number">{latest?.volume_ml ?? '—'}</span>{latest && <span className="hero-unit">mL</span>}</div></div>
           <p className="chart-subtitle">{latest ? `Last device receipt · ${displayTime(latest.recorded_at)}` : 'No authenticated device readings yet.'}</p>
@@ -71,6 +68,9 @@ export async function LiveOverview({ path, unit }: { path: '/' | '/overview'; un
         <section className="card stat"><h2 className="stat-label">Session time</h2><div className="stat-number">{current ? Math.floor(current.session_elapsed_ms / 1000) : '—'}{current && <span className="stat-unit">s</span>}</div></section>
         <section className="card stat"><h2 className="stat-label">Net mass</h2><div className="stat-number">{current?.net_mass_g ?? '—'}{current && <span className="stat-unit">g</span>}</div></section>
         <section className="card stat"><h2 className="stat-label">Remaining capacity</h2><div className="stat-number">{current?.remaining_capacity_g ?? '—'}{current?.remaining_capacity_g != null && <span className="stat-unit">g</span>}</div></section>
+        <section className="card stat"><h2 className="stat-label">Warning stage</h2><div className="stat-number">{current?.warning_stage ?? '—'}</div></section>
+        <section className="card stat"><h2 className="stat-label">660 nm optical delta</h2><div className="stat-number">{current?.delta_660_adc ?? '—'}</div></section>
+        <section className="card stat"><h2 className="stat-label">940 nm optical delta</h2><div className="stat-number">{current?.delta_940_adc ?? '—'}</div></section>
       </div>}
       {selected && <div className="row-split">
         <section className="card machine-stack"><h2 className="card-title">Bench warning history</h2>

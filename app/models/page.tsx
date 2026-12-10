@@ -1,6 +1,5 @@
-import { Shell } from '@/components/layout/shell'
-import { Models } from '@/components/models/models'
+import { redirect } from 'next/navigation'
 
 export default function Page() {
-  return <Shell><Models/></Shell>
+  redirect('/machine?tab=model')
 }

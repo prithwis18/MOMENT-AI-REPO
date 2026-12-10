@@ -1,6 +1,5 @@
-import { Shell } from '@/components/layout/shell'
-import { Sensors } from '@/components/sensors/sensors'
+import { redirect } from 'next/navigation'
 
 export default function Page() {
-  return <Shell><Sensors/></Shell>
+  redirect('/overview')
 }
