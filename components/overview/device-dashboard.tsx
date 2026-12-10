@@ -46,7 +46,7 @@ function WarningHistory({ archive, readings }: { archive: Promise<LiveReading[] 
 export function DeviceDashboard({ machine, initial, warningHistory }: {
   machine: { id: string; name: string }; initial: FeedSnapshot; warningHistory: Promise<LiveReading[] | null>
 }) {
-  const { readings, status, denied, now } = useDeviceFeed({ machineId: machine.id, initial, limit: 30 })
+  const { readings, status, denied, now, stale, feedUnavailable, lastReceipt } = useDeviceFeed({ machineId: machine.id, initial, limit: 30 })
   const latest = readings[0]
   const current = parseReadingTelemetry(latest?.telemetry)
   const device = current?.esp32
@@ -68,7 +68,7 @@ export function DeviceDashboard({ machine, initial, warningHistory }: {
   const rates = flow.flatMap(row => row.value === null ? [] : [row.value])
   const deviceScore = current !== null && Object.hasOwn(current, 'optical_flow_score')
   const opticalScore = deviceScore ? current?.optical_flow_score : benchFlowScore(current?.delta_660_adc, current?.delta_940_adc)
-  const projection = latest && status === 'Live'
+  const projection = latest && status === 'Live' && !stale
     ? Array.from({ length: 6 }, (_, point) => projectBenchVolume(latest, point, now))
     : []
   const upper = Math.max(1, ...projection.map(value => value ?? 0))
@@ -80,10 +80,11 @@ export function DeviceDashboard({ machine, initial, warningHistory }: {
         <div className="machine-heading"><h2 className="card-title">Device feed</h2><Chip tone={status === 'Live' ? 'sage' : 'amber'}>{status}</Chip></div>
         <p className="chart-subtitle">{machine.name}</p>
           <div><p className="eyebrow">ESTIMATED COLLECTED FLUID</p><div className="hero-number"><span className="display-number">{volume ?? '—'}</span>{volume !== null && <span className="hero-unit">mL</span>}</div></div>
-          <p className="chart-subtitle">{latest ? <>Last device receipt · <time dateTime={latest.recorded_at}>{displayTime(latest.recorded_at)}</time></> : 'No authenticated device readings yet.'}</p>
+          <p className="chart-subtitle">{lastReceipt ? <>Last device receipt · <time dateTime={lastReceipt}>{displayTime(lastReceipt)}</time></> : 'No authenticated device readings yet.'}</p>
           <div className="machine-links"><Link className="control-button secondary" href={'/machines/' + machine.id + '?tab=sensors'}>Machine sensors</Link><Link className="control-button secondary" href={'/reports?unit=' + machine.id}>Reports</Link><a className="control-button secondary" href="#bench-projection">Bench projection</a></div>
         {denied && <p role="alert">Sign in again to reopen this device feed.</p>}
-        {latest && status !== 'Live' && <p className="chart-subtitle">Showing the last received reading.</p>}
+        {feedUnavailable && !denied && <p className="chart-subtitle">Browser feed unavailable. Retrying automatically.</p>}
+        {latest && (stale || status !== 'Live') && <p className="chart-subtitle">Stale measurement. Showing the last received reading.</p>}
       </section>
       <div className="stats">
         <section className="card stat"><h2 className="stat-label">Estimated flow rate</h2><div className="stat-number">{current?.rate_ml_min ?? '—'}{current?.rate_ml_min != null && <span className="stat-unit">mL/min</span>}</div></section>

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { feedStatus, inPatientWindow, mergeReadings } from '../lib/integrations/live-feed.ts'
+import { feedStatus, readingIsFresh, inPatientWindow, mergeReadings } from '../lib/integrations/live-feed.ts'
 import { authCookieNeedsRefresh } from '../lib/supabase/refresh-hint.ts'
 
 const time = Date.parse('2026-12-10T07:00:00.000Z')
@@ -8,14 +8,34 @@ const stamp = offset => new Date(time + offset).toISOString()
 const row = (id, offset, telemetry = null) => ({ id, recorded_at: stamp(offset), volume_ml: 42, telemetry })
 
 test('feed marks freshness transitions, delayed Wi-Fi samples and revocation', () => {
-  const reading = row('one', 0)
-  assert.equal(feedStatus(reading, stamp(0), time + 3000), 'Live')
-  assert.equal(feedStatus(reading, stamp(0), time + 3000, true), 'Reconnecting')
-  assert.equal(feedStatus(reading, stamp(0), time + 9001), 'Reconnecting')
-  assert.equal(feedStatus(reading, stamp(0), time + 15_001), 'Offline')
-  assert.equal(feedStatus(reading, null, time + 3000), 'Offline')
-  assert.equal(feedStatus(row('two', 20_000, { transport: 'wifi', device_unix_time_s: time / 1000 }), stamp(20_000), time + 20_001), 'Offline')
-  assert.equal(feedStatus(row('recovered', 23_000), stamp(23_000), time + 23_100), 'Live')
+  assert.equal(feedStatus(stamp(0), time + 3000), 'Live')
+  assert.equal(feedStatus(stamp(0), time + 3000, true), 'Live')
+  assert.equal(feedStatus(stamp(0), time + 11_999), 'Live')
+  assert.equal(feedStatus(stamp(0), time + 12_000), 'Reconnecting')
+  assert.equal(feedStatus(stamp(0), time + 15_000), 'Offline')
+  assert.equal(feedStatus(stamp(0), time + 15_000, true), 'Unconfirmed')
+  assert.equal(feedStatus(null, time + 3000), 'Offline')
+  const late = row('late', 20_000, { transport: 'wifi', device_unix_time_s: time / 1000 })
+  assert.equal(feedStatus(stamp(20_000), time + 20_001), 'Live')
+  assert.equal(readingIsFresh(late, time + 20_001), false)
+  assert.equal(feedStatus(stamp(23_000), time + 23_100), 'Live')
+})
+
+test('thirty simulated minutes tolerate ordinary gaps and distinguish two interruption types', () => {
+  let heartbeat = time
+  let frontendSeen = time
+  for (let second = 0; second < 1800; second++) {
+    const now = time + second * 1000
+    const deviceOut = second >= 900 && second < 923
+    const browserOut = second >= 1200 && second < 1223
+    if (!deviceOut && (second % 3 === 0 && second % 33 !== 0 || second === 923)) heartbeat = now
+    if (!browserOut && (second % 5 === 0 || second === 1223)) frontendSeen = heartbeat
+    const status = feedStatus(new Date(frontendSeen).toISOString(), now, browserOut)
+    if (!deviceOut && !browserOut && (second < 900 || second >= 925)) assert.equal(status, 'Live')
+    if (second === 910) assert.equal(status, 'Reconnecting')
+    if (second === 918) assert.equal(status, 'Offline')
+    if (second === 1218) assert.equal(status, 'Unconfirmed')
+  }
 })
 
 test('cursor overlap merges only new IDs and bounds the retained rows', () => {

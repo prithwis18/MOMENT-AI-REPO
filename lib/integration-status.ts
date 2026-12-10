@@ -1,5 +1,5 @@
 export type IntegrationStatus = {
-  hardware: 'offline' | 'connected' | 'unknown'
+  hardware: 'offline' | 'connected' | 'reconnecting' | 'unknown'
   modelVersion: string | null
   available: boolean
 }

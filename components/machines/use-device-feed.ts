@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { feedStatus, LIVE_FRESH_MS, LIVE_OFFLINE_MS, LIVE_POLL_INTERVAL_MS, mergeReadings, receiptTime, type FeedSnapshot } from '@/lib/integrations/live-feed'
+import { feedStatus, LIVE_FRESH_MS, LIVE_OFFLINE_MS, LIVE_POLL_INTERVAL_MS, mergeReadings, readingIsFresh, receiptTime, type FeedSnapshot } from '@/lib/integrations/live-feed'
 
 export function useDeviceFeed({ machineId, initial, patientId, enabled = true, limit = 50 }: {
   machineId: string; initial: FeedSnapshot; patientId?: string; enabled?: boolean; limit?: number
@@ -10,9 +10,10 @@ export function useDeviceFeed({ machineId, initial, patientId, enabled = true, l
   const [interrupted, setInterrupted] = useState(false)
   const [denied, setDenied] = useState(false)
   const [now, setNow] = useState(initial.serverTime)
-  const clockOffset = useRef(0)
+  const clock = useRef<{ server: number; tick: number } | null>(null)
   const cursor = useRef(initial.readings[0]?.recorded_at)
-  const latest = feed.readings[0]
+  const verifiedAt = feed.verifiedAt
+  const sample = feed.readings[0]
 
   useEffect(() => {
     if (!enabled || initial.endedAt) return
@@ -42,8 +43,8 @@ export function useDeviceFeed({ machineId, initial, patientId, enabled = true, l
         if (!response.ok) throw new Error('Feed unavailable')
         const next: FeedSnapshot = await response.json()
         if (controller.signal.aborted) return
-        clockOffset.current = next.serverTime - Date.now()
-        if (!cursor.current || next.readings[0]?.recorded_at > cursor.current) setNow(next.serverTime)
+        clock.current = { server: next.serverTime, tick: performance.now() }
+        setNow(next.serverTime)
         setInterrupted(false)
         if (next.endedAt) stopped = true
         if (next.readings[0] && (!cursor.current || next.readings[0].recorded_at > cursor.current)) cursor.current = next.readings[0].recorded_at
@@ -55,7 +56,7 @@ export function useDeviceFeed({ machineId, initial, patientId, enabled = true, l
       } catch {
         if (!controller.signal.aborted) {
           setInterrupted(true)
-          setNow(Date.now() + clockOffset.current)
+          setNow(currentServerTime(clock.current))
         }
       } finally {
         running = false
@@ -65,7 +66,7 @@ export function useDeviceFeed({ machineId, initial, patientId, enabled = true, l
       }
     }
     const wake = () => { if (!document.hidden) void poll() }
-    const disconnect = () => { setInterrupted(true); setNow(Date.now() + clockOffset.current) }
+    const disconnect = () => { setInterrupted(true); setNow(currentServerTime(clock.current)) }
     timer = setTimeout(poll, Math.max(0, LIVE_POLL_INTERVAL_MS - (Date.now() - initial.serverTime)))
     document.addEventListener('visibilitychange', wake)
     window.addEventListener('online', wake)
@@ -80,13 +81,20 @@ export function useDeviceFeed({ machineId, initial, patientId, enabled = true, l
   }, [enabled, initial.endedAt, initial.serverTime, limit, machineId, patientId])
 
   useEffect(() => {
-    if (!enabled || !latest) return
-    const receipt = receiptTime(latest)
-    const updateAge = () => setNow(Date.now() + clockOffset.current)
-    const fresh = setTimeout(updateAge, Math.max(0, receipt + LIVE_FRESH_MS + 1 - (Date.now() + clockOffset.current)))
-    const offline = setTimeout(updateAge, Math.max(0, receipt + LIVE_OFFLINE_MS + 1 - (Date.now() + clockOffset.current)))
-    return () => { clearTimeout(fresh); clearTimeout(offline) }
-  }, [enabled, latest])
+    if (!enabled) return
+    const receipt = Date.parse(verifiedAt ?? '')
+    const updateAge = () => setNow(currentServerTime(clock.current))
+    const time = currentServerTime(clock.current)
+    const deadlines = [receipt + LIVE_FRESH_MS, receipt + LIVE_OFFLINE_MS, sample ? receiptTime(sample) + LIVE_FRESH_MS : NaN]
+    const timers = deadlines.filter(deadline => deadline > time).map(deadline => setTimeout(updateAge, deadline + 1 - time))
+    return () => timers.forEach(clearTimeout)
+  }, [enabled, sample, verifiedAt])
 
-  return { readings: feed.readings, status: feedStatus(latest, feed.verifiedAt, now, interrupted), denied, now, endedAt: feed.endedAt }
+  return { readings: feed.readings, status: feedStatus(verifiedAt, now, interrupted),
+    stale: !sample || !readingIsFresh(sample, now), feedUnavailable: interrupted,
+    lastReceipt: verifiedAt, denied, now, endedAt: feed.endedAt }
+}
+
+function currentServerTime(clock: { server: number; tick: number } | null) {
+  return clock ? clock.server + (performance.now() - clock.tick) : Date.now()
 }

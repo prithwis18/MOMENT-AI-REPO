@@ -36,8 +36,9 @@ export function useSystemStatus() {
 
 export function SystemStatusIndicator() {
   const status = useSystemStatus()
-  const active = status.hardware === 'connected' || Boolean(status.modelVersion)
-  const label = active ? 'ESP32 connected' : status.available ? 'ESP32 offline' : 'Status unavailable'
+  const active = status.hardware === 'connected'
+  const label = active ? 'ESP32 connected' : status.hardware === 'reconnecting' ? 'ESP32 reconnecting' :
+    status.available ? 'ESP32 offline' : 'Status unavailable'
   return <Link href="/about#system-status" className="system-status" data-connected={active}
     aria-label={'System status: ' + label}><i aria-hidden="true"/>{label}</Link>
 }

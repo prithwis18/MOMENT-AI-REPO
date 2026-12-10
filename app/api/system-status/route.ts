@@ -15,9 +15,9 @@ export async function GET() {
   if (reading.error) return reply(unknownStatus)
   if (!reading.data) return reply(offlineStatus)
   const machine = Array.isArray(reading.data.machines) ? reading.data.machines[0] : reading.data.machines
-  const hardware = feedStatus(reading.data, machine?.connection_verified_at ?? null, Date.now())
-  const connected = hardware !== 'Offline'
+  const hardware = feedStatus(machine?.connection_verified_at ?? null, Date.now())
+  const connected = hardware === 'Live'
   const telemetry = reading.data?.telemetry
-  return reply({ hardware: connected ? 'connected' : 'offline', available: true,
+  return reply({ hardware: connected ? 'connected' : hardware === 'Reconnecting' ? 'reconnecting' : 'offline', available: true,
     modelVersion: connected && telemetry && Object.hasOwn(telemetry, 'optical_flow_score') ? benchFlowVersion : null })
 }

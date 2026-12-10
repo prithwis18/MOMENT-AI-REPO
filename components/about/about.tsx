@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { fadeUp, stagger } from '@/lib/motion'
 import { useSystemStatus } from '@/components/layout/system-status'
 
-const hardwareLabels = { offline: 'Disconnected', connected: 'Connected', unknown: 'Unavailable' }
+const hardwareLabels = { offline: 'Disconnected', connected: 'Connected', reconnecting: 'Reconnecting', unknown: 'Unavailable' }
 
 export function About() {
   const status = useSystemStatus()
