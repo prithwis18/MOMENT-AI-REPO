@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][guid]$MachineId,
-    [string]$Port = 'COM3'
+    [string]$Port = 'COM3',
+    [switch]$PauseMomentUsbGateway
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,6 +56,17 @@ try {
     Copy-Secret $key 135 49 48
     Copy-Field $certificate 184 2400 27
     $hex = [BitConverter]::ToString($buffer).Replace('-', '').ToLowerInvariant()
+    if ($PauseMomentUsbGateway) {
+        Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | ForEach-Object {
+            if ($_.CommandLine -match '(?i)-EncodedCommand\s+([A-Za-z0-9+/=]+)') {
+                $decoded = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1]))
+                if ($decoded.StartsWith('$Host.UI.RawUI.WindowTitle = "MOMENT ESP32 USB Fallback"; & "') -and
+                    $decoded.Contains('Connect-MomentEsp32.ps1') -and $decoded.Contains("-MachineId $MachineId")) {
+                    Stop-Process -Id $_.ProcessId -ErrorAction Stop
+                }
+            }
+        }
+    }
     $serial = [IO.Ports.SerialPort]::new($Port, 115200)
     $serial.ReadTimeout = 400
     $serial.WriteTimeout = 2000
