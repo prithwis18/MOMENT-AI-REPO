@@ -138,7 +138,7 @@ if (-not $DryRun) {
     if (-not $deviceKey) {
         $hidden = $null
         if ($script:deviceKeyFile -and (Test-Path -LiteralPath $script:deviceKeyFile -PathType Leaf)) {
-            try { $hidden = Get-Content -LiteralPath $script:deviceKeyFile -Raw | ConvertTo-SecureString -ErrorAction Stop }
+            try { $hidden = (Get-Content -LiteralPath $script:deviceKeyFile -Raw).Trim() | ConvertTo-SecureString -ErrorAction Stop }
             catch { Write-Warning 'The saved key could not be opened by this Windows account.' }
         }
         if (-not $hidden) {

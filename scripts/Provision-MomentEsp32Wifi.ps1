@@ -30,8 +30,12 @@ $password = Read-Host 'Enter the Wi-Fi password' -AsSecureString
 $local = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MOMENT\Gateway'
 $scope = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($site.GetLeftPart([UriPartial]::Authority))).Replace('+','-').Replace('/','_').TrimEnd('=')
 $savedKey = Join-Path $local "$scope-$MachineId.key"
-$key = if (Test-Path -LiteralPath $savedKey) { Get-Content -LiteralPath $savedKey -Raw | ConvertTo-SecureString }
-    else { Read-Host 'Paste this machine device key' -AsSecureString }
+$key = $null
+if (Test-Path -LiteralPath $savedKey) {
+    try { $key = (Get-Content -LiteralPath $savedKey -Raw).Trim() | ConvertTo-SecureString -ErrorAction Stop }
+    catch { Write-Warning 'This Windows account could not read the saved device key.' }
+}
+if (-not $key) { $key = Read-Host 'Paste this machine device key' -AsSecureString }
 
 $buffer = [byte[]]::new(2584)
 function Copy-Field([string]$Text, [int]$Offset, [int]$Width, [int]$Minimum) {
